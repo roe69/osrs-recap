@@ -1,0 +1,827 @@
+/* The game's own fonts (RuneStar/fonts, CC0): pixel fonts, crisp only at whole multiples of their design size (16px for
+   Plain 12 / Bold 12, 32px for Quill), never smoothed or given a synthetic bold or small caps. */
+@font-face { font-family: 'RS Plain 12'; src: url('./fonts/RuneScape-Plain-12.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'RS Bold 12'; src: url('./fonts/RuneScape-Bold-12.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'RS Quill'; src: url('./fonts/RuneScape-Quill.ttf') format('truetype'); font-display: swap; }
+
+/* OSRS Recap, styled after the boss simulator's boss select stage: parchment and gold over a dark fog. */
+:root {
+  --rv-bg: #0b0606;
+  --rv-fog-rgb: 74, 28, 30;
+  --rv-spot-rgb: 120, 72, 52;
+  --rv-parchment: #efe1bf;
+  --rv-gold: #c9a66b;
+  --rv-grey: #bdb3a4;
+  --rv-line: rgba(201, 166, 107, 0.28);
+  --rv-panel: rgba(0, 0, 0, 0.78);
+  --rv-plain: 'RS Plain 12', sans-serif;
+  --rv-bold: 'RS Bold 12', sans-serif;
+  --rv-quill: 'RS Quill', serif;
+  /* The game's text shadow (1px at 16px, 2px at 32px) under the wide halo. */
+  --rv-drop: 1px 1px 0 #000;
+  --rv-drop2: 2px 2px 0 #000;
+  /* Whole pixels for every length a text box hangs off (a fraction puts pixel text on half pixels). */
+  --rv-pad: clamp(0.75rem, 4vh, 2.5rem);
+  --rv-pad: round(clamp(0.75rem, 4vh, 2.5rem), 1px);
+  --rv-pad-x: var(--rv-pad);
+  --rv-gap: 6px;
+  --rv-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  /* Text straight over the stage: a tight black edge plus wide black halos, so it reads over sand or a pale floor. */
+  --rv-halo: 0 0 1px #000, 0 0 2px #000, 0 0 4px #000, 0 0 8px rgba(0, 0, 0, 0.95), 0 0 16px rgba(0, 0, 0, 0.9),
+    0 0 32px rgba(0, 0, 0, 0.8);
+  font-family: var(--rv-plain);
+  font-size: 16px;
+  line-height: 1;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  font-smooth: never;
+  font-synthesis: none;
+  font-kerning: none;
+  color: #e4e4ce;
+  background: var(--rv-bg);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+button, input { font: inherit; color: inherit; font-size: 16px; }
+a { color: var(--rv-gold); }
+
+#app {
+  position: relative;
+  height: 100%;
+  background: radial-gradient(ellipse 34% 42% at 56% 50%, rgba(var(--rv-spot-rgb), 0.34), transparent 72%),
+    radial-gradient(ellipse 70% 45% at 22% 8%, rgba(var(--rv-fog-rgb), 0.55), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 88% 34%, rgba(var(--rv-fog-rgb), 0.4), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 100%, rgba(var(--rv-fog-rgb), 0.3), transparent 70%), var(--rv-bg);
+}
+
+/* ---- the start form ---- */
+.center { height: 100%; display: grid; place-items: center; padding: 24px; overflow: auto; }
+.card {
+  width: min(440px, 100%);
+  padding: 20px 24px;
+  border: 1px solid var(--rv-line);
+  border-radius: 12px;
+  background: var(--rv-panel);
+}
+.form-title {
+  margin: 0 0 12px;
+  color: var(--rv-parchment);
+  font-family: var(--rv-quill);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1;
+  text-align: center;
+  text-shadow: var(--rv-drop2);
+}
+.field { display: block; margin-bottom: 10px; min-width: 0; }
+.label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--rv-gold);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+}
+.input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--rv-line);
+  border-radius: 8px;
+  background: #140d0a;
+  color: var(--rv-parchment);
+  outline: none;
+}
+.input:focus, .input:focus-visible { border-color: var(--rv-gold); }
+.field-row { display: grid; grid-template-columns: 1fr 112px; gap: 10px; }
+.field-row.field-row-lead { grid-template-columns: 112px 1fr; }
+/* Several groups answer a name: the reader picks one (the dropdown list's look, laid out in the form). */
+.groupPicks {
+  margin: 0 0 10px;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--rv-line);
+  border-radius: 8px;
+  background: #140d0a;
+}
+.groupPicks[hidden] { display: none; }
+.groupPicksHead { padding: 6px 10px 2px; color: var(--rv-gold); font-family: var(--rv-bold); text-shadow: var(--rv-drop); }
+.groupPick { width: 100%; border: 0; background: none; text-align: left; white-space: normal; }
+.groupPick:hover, .groupPick:focus-visible { background: rgba(201, 166, 107, 0.16); outline: none; }
+.dd { position: relative; }
+.dd-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left; }
+.dd-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--rv-gold);
+  border-bottom: 2px solid var(--rv-gold);
+  transform: translateY(-2px) rotate(45deg);
+}
+.dd-button[aria-expanded='true'] .dd-chevron { transform: translateY(2px) rotate(225deg); }
+.dd-button[aria-expanded='true'] { border-color: var(--rv-gold); }
+.dd-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 10;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--rv-line);
+  border-radius: 8px;
+  background: #140d0a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.dd-list[hidden] { display: none; }
+.dd-item { display: flex; flex-direction: column; padding: 6px 10px; white-space: nowrap; border-radius: 6px; cursor: pointer; }
+.dd-item.active { background: rgba(201, 166, 107, 0.16); }
+.dd-item[aria-selected='true'] .dd-label { color: var(--rv-gold); }
+.dd-label { color: var(--rv-parchment); font-size: 16px; }
+.dd-hint { color: var(--rv-grey); font-size: 16px; }
+.error {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(220, 90, 80, 0.5);
+  border-radius: 8px;
+  background: rgba(220, 90, 80, 0.12);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.go {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--rv-gold);
+  border-radius: 9999px;
+  background: rgba(201, 166, 107, 0.16);
+  color: var(--rv-parchment);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+  cursor: pointer;
+}
+.go:hover, .go:focus-visible { background: rgba(201, 166, 107, 0.28); outline: none; }
+
+/* ---- the recap page ---- */
+.recapStage { position: absolute; inset: 0; overflow: hidden; container-type: size; container-name: recap; }
+
+/* The loading screen, over the page until the recap and its stage are in. */
+.loader {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: var(--rv-pad);
+  background: radial-gradient(ellipse 34% 42% at 56% 50%, rgba(var(--rv-spot-rgb), 0.34), transparent 72%),
+    radial-gradient(ellipse 70% 45% at 22% 8%, rgba(var(--rv-fog-rgb), 0.55), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 100%, rgba(var(--rv-fog-rgb), 0.3), transparent 70%), var(--rv-bg);
+  transition: opacity 500ms ease, visibility 0s linear 0s;
+}
+.loader.veiled { opacity: 0; visibility: hidden; transition: opacity 500ms ease, visibility 0s linear 500ms; }
+.loadingText { color: #a29b90; font-size: 16px; text-shadow: var(--rv-drop); }
+.loadBar {
+  display: block;
+  overflow: hidden;
+  width: min(16rem, 60%);
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(239, 225, 191, 0.22);
+}
+.loadFill {
+  display: block;
+  height: 100%;
+  background: var(--rv-parchment);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms linear;
+}
+.loadDetail { color: #a29b90; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loaderLinks { display: flex; gap: 1rem; margin-top: 0.5rem; }
+.linkBtn {
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--rv-grey);
+  font-size: 16px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.linkBtn:hover { color: var(--rv-parchment); }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(239, 225, 191, 0.18);
+  border-top-color: var(--rv-parchment);
+  border-radius: 50%;
+  animation: rvSpin 0.9s linear infinite;
+}
+.spinner.small { width: 12px; height: 12px; border-width: 2px; }
+@keyframes rvSpin { to { transform: rotate(360deg); } }
+
+/* The simulator's stage, framed behind the card; invisible until it is ready. */
+.stage3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 500ms ease;
+}
+.stage3d.live { opacity: 1; visibility: visible; }
+.stageFrame { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+
+.scene { position: absolute; inset: 0; z-index: 1; }
+
+/* One segment per card, filling over its time. */
+.story {
+  position: absolute;
+  top: 0.25rem;
+  left: var(--rv-pad);
+  right: var(--rv-pad);
+  z-index: 3;
+  display: flex;
+  gap: 0.25rem;
+  height: 3px;
+  pointer-events: none;
+}
+.storySeg { flex: 1 1 0; min-width: 0; overflow: hidden; border-radius: 9999px; background: rgba(239, 225, 191, 0.22); }
+.storyFill {
+  display: block;
+  height: 100%;
+  background: var(--rv-parchment);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 100ms linear;
+}
+
+/* A swap is loading: a small pill at the top centre. It fades in after a beat, so quick loads never flash it. */
+.swapBusy {
+  position: absolute;
+  z-index: 3;
+  top: 0.75rem;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--rv-line);
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--rv-grey);
+  font-size: 16px;
+  pointer-events: none;
+  animation: rvFade 0.2s ease 0.35s both;
+}
+.swapBusy[hidden] { display: none; }
+
+/* Everything the card says is one stack at the bottom centre: the title, its stat panel, then the control bar. */
+.info.infoDesk {
+  position: absolute;
+  inset: var(--rv-pad) var(--rv-pad-x) var(--rv-gap);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--rv-gap);
+  padding-bottom: calc(var(--rv-bar-h, 44px) + var(--rv-gap));
+  pointer-events: none;
+}
+.infoDesk > * { pointer-events: auto; }
+
+.hero {
+  flex: 0 0 auto;
+  max-width: min(100%, 44rem);
+  text-align: center;
+  text-shadow: var(--rv-drop), var(--rv-halo);
+}
+.eyebrow {
+  color: var(--rv-gold);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+}
+.title {
+  margin: 2px 0 0;
+  color: var(--rv-parchment);
+  font-family: var(--rv-quill);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1;
+  text-shadow: var(--rv-drop2), var(--rv-halo);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hero.enter > * { animation: rvPart 480ms var(--rv-ease-out) both; }
+.hero.enter > :nth-child(2) { animation-delay: 120ms; }
+
+/* The stat panel between its two arrows: one width for every card and view (whole pixels), the arrows centred on
+   it, never pushed off the screen. */
+.spotWrap {
+  --rv-nav: 28px;
+  --rv-panel-w: clamp(20rem, 60cqi, 40rem);
+  --rv-panel-w: round(down, clamp(20rem, 60cqi, 40rem), 2px);
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: var(--rv-nav) minmax(0, var(--rv-panel-w)) var(--rv-nav);
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 0;
+}
+.spotWrap > .spot { min-width: 0; width: 100%; }
+.spotNav {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--rv-nav);
+  height: var(--rv-nav);
+  padding: 0;
+  border: 1px solid var(--rv-line);
+  border-radius: 9999px;
+  background: var(--rv-panel);
+  color: var(--rv-gold);
+  cursor: pointer;
+}
+.spotNav svg, .actions svg { width: 12px; height: 12px; fill: currentColor; }
+.spotNav:disabled { opacity: 0.35; cursor: default; }
+.spotNav:focus-visible { outline: 2px solid var(--rv-gold); }
+@media (hover: hover) {
+  .spotNav:enabled:hover { background: rgba(201, 166, 107, 0.24); color: var(--rv-parchment); }
+}
+@media (pointer: coarse) {
+  .spotWrap { --rv-nav: 40px; }
+  .spotNav svg { width: 14px; height: 14px; }
+}
+
+.spot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 6px 14px 8px;
+  border: 1px solid var(--rv-line);
+  border-radius: 12px;
+  background: var(--rv-panel);
+  color: var(--rv-parchment);
+  text-align: center;
+}
+.spot.spotEnter { animation: rvFade 420ms var(--rv-ease-out) 300ms both; }
+/* The wash that crosses the panel while this view is up. */
+.spotFill {
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  background: rgba(201, 166, 107, 0.1);
+  pointer-events: none;
+  animation: rvFill linear both;
+}
+@keyframes rvFill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+.spotIn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  animation: rvSpot 420ms var(--rv-ease-out) both;
+}
+.spotLabel {
+  color: var(--rv-gold);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+}
+
+/* Tiles: one row, a hairline between them, none round them. */
+.spotTiles {
+  --rv-tile-pad: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 6px;
+  width: calc(100% + 2 * var(--rv-tile-pad));
+  margin-inline: calc(-1 * var(--rv-tile-pad));
+  overflow: hidden;
+}
+.spotTile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: min-content;
+  margin-left: -3px;
+  padding: 2px var(--rv-tile-pad) 2px calc(var(--rv-tile-pad) + 2px);
+  border-left: 1px solid var(--rv-line);
+}
+.spotTile:first-child { border-left-color: transparent; }
+.summaryLabel {
+  color: var(--rv-gold);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+  white-space: nowrap;
+}
+.spotTileValue {
+  color: var(--rv-parchment);
+  font-family: var(--rv-bold);
+  font-size: 32px;
+  line-height: 1;
+  text-shadow: var(--rv-drop2);
+  white-space: nowrap;
+}
+.summaryNote { color: var(--rv-grey); font-size: 16px; line-height: 1; text-shadow: var(--rv-drop); }
+
+/* A walked list row: place, name, its figures, then a line under it. */
+.spotRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'idx name value' '. meta meta';
+  align-items: baseline;
+  column-gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+.spotRow.spotRowTwin {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'idx name ehb kc' '. meta meta meta';
+}
+.listIndex { grid-area: idx; color: var(--rv-gold); font-family: var(--rv-bold); font-size: 32px; line-height: 1; text-shadow: var(--rv-drop2); }
+.spotRowName {
+  grid-area: name;
+  color: var(--rv-parchment);
+  font-family: var(--rv-bold);
+  font-size: 32px;
+  line-height: 1;
+  text-shadow: var(--rv-drop2);
+  overflow-wrap: anywhere;
+}
+.spotRowValue {
+  grid-area: value;
+  position: relative;
+  color: var(--rv-parchment);
+  font-family: var(--rv-bold);
+  font-size: 32px;
+  line-height: 1;
+  text-shadow: var(--rv-drop2);
+  white-space: nowrap;
+  text-align: right;
+}
+.spotRowTwin .spotRowValue { font-size: 16px; text-shadow: var(--rv-drop); }
+.spotRowEhb { grid-area: ehb; color: var(--rv-gold); }
+.spotRowKc { grid-area: kc; }
+.spotRowMeta { grid-area: meta; color: var(--rv-grey); font-size: 16px; line-height: 1; margin-top: 2px; text-shadow: var(--rv-drop); }
+.spotRow > * { animation: rvRowIn 560ms var(--rv-ease-out) both; }
+.spotRow > .spotRowValue { animation-delay: 90ms; }
+.spotRow > .spotRowMeta { animation-name: rvFade; animation-delay: 260ms; }
+/* A counting figure keeps its final width (the ghost) under the running count. */
+.countGhost { visibility: hidden; }
+.countShown { position: absolute; right: 0; top: 0; }
+
+/* A short list in the panel (milestones). */
+.spotList { width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.spotList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 3px 0 2px;
+  border-top: 1px solid rgba(201, 166, 107, 0.14);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+}
+.spotList li:first-child { border-top: 0; }
+.spotListName { color: var(--rv-parchment); }
+.spotListValue { color: var(--rv-grey); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Months chart: twelve equal columns, each holding its bar and its label (so they always line up), a bar a little
+   over half its column with the same gap between all of them, one baseline. Only the busiest month is written, over
+   its own bar, in a row kept for it above the tallest bar. */
+.months {
+  --rv-chart-h: 72px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  width: 100%;
+  margin-top: 4px;
+}
+.month {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 16px var(--rv-chart-h) 16px;
+  row-gap: 4px;
+  min-width: 0;
+}
+.monthValue {
+  justify-self: center;
+  color: var(--rv-parchment);
+  font-family: var(--rv-bold);
+  font-size: 16px;
+  white-space: nowrap;
+  text-shadow: var(--rv-drop);
+}
+/* The first and last month's figure stays inside the chart. */
+.month:first-child .monthValue { justify-self: start; }
+.month:last-child .monthValue { justify-self: end; }
+.monthTrack { display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--rv-line); }
+.monthBar {
+  width: 58%;
+  max-width: 28px;
+  border-radius: 2px 2px 0 0;
+  background: rgba(201, 166, 107, 0.38);
+  transform-origin: bottom;
+  animation: rvGrow 500ms var(--rv-ease-out) 300ms both;
+}
+.monthBusiest .monthBar { background: var(--rv-gold); }
+.monthLabel { color: var(--rv-grey); font-size: 16px; text-align: center; white-space: nowrap; text-shadow: var(--rv-drop); }
+.monthBusiest .monthLabel { color: var(--rv-parchment); }
+.monthLabel .mShort { display: none; }
+
+/* The daily calendar: a row per month, a cell per day (16px, the plain font's own size). */
+.heat {
+  --rv-cell: 16px;
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+.heatMonths {
+  display: grid;
+  grid-template-rows: repeat(12, var(--rv-cell));
+  align-items: center;
+  margin-top: 16px;
+  color: var(--rv-grey);
+  font-size: 16px;
+  text-align: right;
+}
+.heatGrid { position: relative; }
+.heatDays {
+  display: grid;
+  grid-template-columns: repeat(31, var(--rv-cell));
+  align-items: center;
+  justify-items: center;
+  height: 16px;
+  color: var(--rv-grey);
+  font-size: 16px;
+}
+.heatSvg { display: block; width: calc(var(--rv-cell) * 31); height: calc(var(--rv-cell) * 12); }
+.heatOn { fill: var(--rv-gold); }
+.heatOff { fill: rgba(239, 225, 191, 0.07); }
+.heatKey {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 4px;
+  color: var(--rv-grey);
+  font-size: 16px;
+  text-shadow: var(--rv-drop);
+}
+.heatKeyRow { display: flex; align-items: center; gap: 0.5rem; }
+.heatKey { flex-wrap: wrap; }
+.heatKey > span { white-space: nowrap; }
+.heatKeySvg { display: block; width: 85px; height: 15px; }
+
+/* The control bar: one slim row at the bottom centre. */
+/* Centred by its margins, never a translate(-50%) (that lands the text on half pixels whenever the bar's width is
+   odd, and smooths the pixel font). */
+.deskBar {
+  position: absolute;
+  z-index: 3;
+  bottom: var(--rv-gap);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--rv-gap);
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  margin-inline: auto;
+}
+.deskBarPart {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--rv-line);
+  border-radius: 12px;
+  background: var(--rv-panel);
+  color: var(--rv-parchment);
+  font-size: 16px;
+}
+.deskBarPart button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.deskBarPart button:disabled { opacity: 0.35; cursor: default; }
+.deskBarPart button:enabled:hover, .deskBarPart button:focus-visible { background: rgba(201, 166, 107, 0.24); }
+.deskBarPart button:focus-visible { outline: 2px solid var(--rv-gold); }
+.position { min-width: 5ch; text-align: center; white-space: nowrap; }
+.actions .timer {
+  position: relative;
+  width: 6rem;
+  overflow: hidden;
+  background: rgba(201, 166, 107, 0.14);
+  color: var(--rv-gold);
+}
+.timerFill {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--rv-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 100ms linear;
+}
+.deskBarPart .barText { padding: 0 0.75rem; color: var(--rv-grey); }
+.deskBarPart .barText:hover { color: var(--rv-parchment); }
+
+/* The card's picker in the bar: flat like the bar's buttons, its list opening upward over the stage. */
+.deskBarPart.vary[hidden] { display: none; }
+.vary .dd { min-width: 12rem; }
+.vary .dd-button {
+  height: 32px;
+  padding: 0 10px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rv-parchment);
+}
+.vary .dd-button:hover, .vary .dd-button[aria-expanded='true'] { background: rgba(201, 166, 107, 0.24); }
+.dd-up .dd-list { top: auto; bottom: calc(100% + 8px); max-height: min(60vh, 360px); }
+
+/* Elements whose display a rule above sets: hidden still hides them. */
+.story[hidden], .dock[hidden], .deskBarPart[hidden], .deskBarPart button[hidden], .tip[hidden] { display: none; }
+
+/* The strip of cards while browsing (after the first viewing): where the story's segments are, one button a card. */
+.dock {
+  position: absolute;
+  top: 0.25rem;
+  left: var(--rv-pad);
+  right: var(--rv-pad);
+  z-index: 3;
+  display: flex;
+  justify-content: safe center;
+  gap: 4px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.thumb {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rv-line);
+  border-radius: 8px;
+  background: var(--rv-panel);
+  color: var(--rv-grey);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.thumb:hover, .thumb:focus-visible { color: var(--rv-parchment); background: rgba(40, 30, 20, 0.9); outline: none; }
+.thumb.thumbCurrent { color: var(--rv-gold); border-color: var(--rv-gold); }
+.browsing .swapBusy { top: calc(0.25rem + 28px + 0.5rem); }
+
+/* Music: the hidden frame that plays it, and its one control (mute and volume). */
+.musicFrame { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; pointer-events: none; }
+.musicDock { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 20; }
+.musicDock:empty { display: none; }
+.music { display: flex; align-items: center; gap: 4px; color: var(--rv-parchment); }
+.musicDock .music { padding: 4px 8px 4px 4px; border: 1px solid var(--rv-line); border-radius: 12px; background: var(--rv-panel); }
+.deskBarPart.musicPart { padding-right: 10px; }
+.musicMute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.musicMute svg { width: 16px; height: 16px; fill: currentColor; }
+.musicMute:hover, .musicMute:focus-visible { background: rgba(201, 166, 107, 0.24); }
+.musicMute:focus-visible { outline: 2px solid var(--rv-gold); }
+.musicBlocked .musicMute { color: var(--rv-gold); }
+.musicSlider { width: 4.5rem; margin: 0; accent-color: var(--rv-gold); cursor: pointer; }
+
+/* A chart's tooltip: an extra over what the chart prints, fixed on the page. */
+.tip {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--rv-line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.9);
+  color: var(--rv-parchment);
+  font-family: var(--rv-plain);
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: var(--rv-drop);
+  pointer-events: none;
+}
+.tipHead { color: var(--rv-gold); font-family: var(--rv-bold); }
+.months:focus-visible, .heatSvg:focus-visible { outline: 2px solid var(--rv-gold); outline-offset: 2px; }
+.months:focus:not(:focus-visible), .heatSvg:focus:not(:focus-visible) { outline: none; }
+.month.tipOn .monthBar { filter: brightness(1.35); }
+.month.tipOn .monthLabel { color: var(--rv-parchment); }
+.heatSvg rect.tipOn { stroke: var(--rv-parchment); stroke-width: 1px; }
+.month:not(.monthBusiest) .monthValue { color: var(--rv-grey); font-family: var(--rv-plain); }
+
+/* No stage (the browser cannot draw it, or it failed): the same stack, over the fog alone. */
+.statsOnly .info.infoDesk { justify-content: center; }
+
+/* A short window: 12px cells, so the calendar leaves the fight above it in view. */
+@container recap (max-height: 800px) {
+  .heat { --rv-cell: 12px; }
+  .heatMonths { margin-top: 16px; line-height: 12px; }
+  /* A 16px label every 12px row is a wall of text: every other month is named. */
+  .heatMonths > :nth-child(even) { visibility: hidden; }
+}
+/* The panel too narrow for the calendar's 16px cells: the calendar fills the panel, without its day and month
+   labels (the panel is 60cqi up to 40rem, so this is under 1000px). */
+@container recap (max-width: 1000px) {
+  .heat { display: block; width: 100%; }
+  .heatMonths, .heatDays { display: none; }
+  .heatSvg { width: 100%; height: auto; }
+  .heatKeySvg { width: 40px; height: 7px; }
+}
+/* A panel under 40rem: a row's figures go under the name, so a boss name has the whole width and is never broken
+   beside them. */
+@container recap (max-width: 900px) {
+  .spotRow, .spotRow.spotRowTwin {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas: 'idx name name' '. value value' '. meta meta';
+    row-gap: 4px;
+  }
+  .spotRow.spotRowTwin { grid-template-areas: 'idx name name' '. ehb kc' '. meta meta'; }
+  .spotRow .spotRowValue { font-size: 16px; text-align: left; text-shadow: var(--rv-drop); }
+  .spotRowMeta { margin-top: 0; }
+  .spotRowName { overflow-wrap: normal; }
+}
+/* A phone or narrow window: month initials, a lower chart. */
+@container recap (max-width: 640px) {
+  .monthLabel .mLong { display: none; }
+  .monthLabel .mShort { display: inline; }
+  .months { --rv-chart-h: 56px; }
+  /* Twelve values in a row are too wide here: they alternate between two rows. */
+  .month { grid-template-rows: 36px var(--rv-chart-h) 16px; }
+  .month:nth-child(odd) .monthValue { align-self: start; }
+  .month:nth-child(even) .monthValue { align-self: end; }
+}
+/* A phone: the stack takes the full width, the bar puts its picker on a row of its own. */
+@container recap (max-width: 520px) {
+  .info.infoDesk { --rv-pad-x: 8px; }
+  .spotWrap { --rv-panel-w: 1fr; column-gap: 6px; }
+  .spot { padding-inline: 10px; }
+  .spotTiles { --rv-tile-pad: 0.5rem; }
+  .spotTileValue { white-space: normal; text-wrap: balance; }
+  .deskBar { display: grid; grid-template-columns: auto auto auto; }
+  /* The music keeps its mute button only (the volume is the phone's own), beside New recap. */
+  .deskBar .musicSlider { display: none; }
+  .deskBarPart.musicPart { padding-right: 4px; }
+  .deskBar > .vary { grid-row: 2; grid-column: 1 / -1; }
+  .vary .dd { min-width: 0; width: 100%; }
+}
+
+@keyframes rvFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rvSpot { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes rvPart { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes rvRowIn { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes rvGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero.enter > *, .spotIn, .spotRow > *, .monthBar, .spot.spotEnter { animation: none; }
+}

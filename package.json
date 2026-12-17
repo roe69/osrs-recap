@@ -1,0 +1,24 @@
+{
+  "name": "osrs-recap",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OSRS Recap: your year in Old School, from Wise Old Man or TempleOSRS, with the bosses on a 3D stage",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.4",
+    "vitest": "5.0.4"
+  }
+}
