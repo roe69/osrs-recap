@@ -97,6 +97,7 @@ npm run build
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The fonts in `src/fonts/` are CC0 1.0 (RuneStar).
+MIT with attribution, see [LICENSE](LICENSE): anything built on this code, including an improved or modified
+version, must show a visible link back to https://github.com/roe69/osrs-recap. The fonts in `src/fonts/` are CC0 1.0 (RuneStar).
 
 Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.

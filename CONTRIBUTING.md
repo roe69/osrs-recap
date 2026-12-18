@@ -22,7 +22,7 @@ CI runs the same check over every pull request. Build a character the hooks woul
 
 Write the code yourself. Do not copy or port code from another recap, tracker or simulator project, whatever its
 licence. Facts come from the OSRS wiki, the trackers' public APIs and the game cache. Contributions are accepted
-under the project's MIT licence.
+under the project's licence (MIT with attribution, see LICENSE).
 
 ## Before a pull request
 
