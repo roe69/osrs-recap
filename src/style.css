@@ -494,7 +494,9 @@ a { color: var(--rv-gold); }
 .spotRow > .spotRowMeta { animation-name: rvFade; animation-delay: 260ms; }
 /* A counting figure keeps its final width (the ghost) under the running count. */
 .countGhost { visibility: hidden; }
-.countShown { position: absolute; right: 0; top: 0; }
+/* Spans the whole figure and inherits its text-align, so the count sits where the final text will (right on wide
+   rows, left on narrow ones). */
+.countShown { position: absolute; inset: 0; }
 
 /* A short list in the panel (milestones). */
 .spotList { width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
@@ -681,13 +683,18 @@ a { color: var(--rv-gold); }
 
 /* The dock while browsing (after the first viewing): the cards under their group headings along the bottom, every
    card the same size. --rv-n cards in --rv-g groups (set by the story): the gaps between groups shrink first, then
-   the cards, down to --rv-card-min (the longest one-word label, Competitions, still whole at 12px); only then
-   does it scroll sideways. Centred while it fits. */
+   the cards, down to 62px (the longest one-word label, Competitions, still whole at 12px). When 62px cards with 8px
+   gaps do not fit, every card and heading shows its short word instead (--rv-fit < 0: font size 0 on the long
+   one), the gaps in a group drop to 4px and the floor to 38px; only below that does it scroll sideways. Centred
+   while it fits. */
 .dock {
   --rv-dock-px: min(var(--rv-pad), max(8px, 2.5cqi));
   --rv-card-max: clamp(84px, 13vh, 88px);
-  --rv-card-min: 62px;
-  --rv-thumb-gap: 8px;
+  --rv-fit: calc(100cqi - 2 * var(--rv-dock-px) - var(--rv-n) * 62px - (var(--rv-n) - 1) * 8px + 0.5px);
+  --rv-card-min: clamp(38px, var(--rv-fit) * 1000, 62px);
+  --rv-thumb-gap: clamp(4px, var(--rv-fit) * 1000, 8px);
+  --rv-long-font: clamp(0px, var(--rv-fit) * 1000, var(--rv-card-font));
+  --rv-short-font: clamp(0px, var(--rv-fit) * -1000, var(--rv-card-font));
   --rv-avail: calc(100cqi - 2 * var(--rv-dock-px) - (var(--rv-n) - var(--rv-g)) * var(--rv-thumb-gap));
   --rv-group-gap: clamp(8px, (var(--rv-avail) - var(--rv-n) * var(--rv-card-max)) / max(var(--rv-g) - 1, 1), clamp(16px, 3cqi, 40px));
   --rv-card: clamp(var(--rv-card-min), (var(--rv-avail) - (var(--rv-g) - 1) * var(--rv-group-gap)) / var(--rv-n), var(--rv-card-max));
@@ -725,6 +732,9 @@ a { color: var(--rv-gold); }
   text-overflow: ellipsis;
   text-shadow: var(--rv-drop);
 }
+.groupLabel > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.groupLong, .thumbLabel.thumbLong { font-size: var(--rv-long-font); }
+.groupShort, .thumbLabel.thumbShort { font-size: var(--rv-short-font); }
 .thumbs { display: flex; gap: var(--rv-thumb-gap); }
 .thumb {
   box-sizing: border-box;
@@ -733,7 +743,7 @@ a { color: var(--rv-gold); }
   justify-content: center;
   flex: 0 0 auto;
   width: var(--rv-card);
-  height: clamp(44px, var(--rv-card) * 0.73, clamp(58px, 10vh, 64px));
+  height: clamp(40px, var(--rv-card) * 0.73, clamp(58px, 10vh, 64px));
   padding: 4px 2px;
   overflow: hidden;
   border: 1px solid var(--rv-line);

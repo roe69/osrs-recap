@@ -281,6 +281,24 @@ const THUMB: Record<string, string> = {
   summary: 'Summary',
 };
 const thumbOf = (c: Card) => THUMB[c.id] ?? c.eyebrow;
+// One short word a card, shown instead when the cards are too narrow for the names above (32px at most at 12px).
+const SHORT: Record<string, string> = {
+  year: 'Year',
+  daily: 'Daily',
+  best: 'Best',
+  xp: 'XP',
+  mvp: 'MVP',
+  'top-boss': 'Bosses',
+  bossers: 'Bosses',
+  skillbosses: 'Skilling',
+  members: 'Group',
+  records: 'PBs',
+  clues: 'Clues',
+  milestones: 'Feats',
+  competitions: 'Comps',
+  summary: 'End',
+};
+const shortOf = (c: Card) => (c.eyebrow === 'Name changes' ? 'Names' : (SHORT[c.id] ?? thumbOf(c)));
 // The dock's heading over each run of cards (player and group recaps; an unknown card joins the run before it).
 const GROUP: Record<string, string> = {
   year: 'The year',
@@ -299,6 +317,7 @@ const GROUP: Record<string, string> = {
   summary: 'Summary',
 };
 const GROUP_RECAP: Record<string, string> = { milestones: 'The group', competitions: 'The group' };
+const GROUP_SHORT: Record<string, string> = { 'The year': 'Year', Achievements: 'Feats', 'The group': 'Group', Summary: 'End' };
 
 /** The cards in runs under one heading each, in card order. */
 function dockGroups(cards: Card[]): { label: string; items: number[] }[] {
@@ -370,14 +389,15 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     h(
       'button',
       { type: 'button', class: 'thumb', title: c.title, 'aria-label': `${c.eyebrow}: ${c.title}`, tabindex: '-1', style: `--rv-i: ${i}`, onclick: () => go(i) },
-      h('span', 'thumbLabel', thumbOf(c)),
+      h('span', 'thumbLabel thumbLong', thumbOf(c)),
+      h('span', 'thumbLabel thumbShort', shortOf(c)),
     ),
   );
   const groups = dockGroups(cards);
   const dock = h(
     'nav',
     { class: 'dock', 'aria-label': 'Recap cards', hidden: true, style: `--rv-n: ${cards.length}; --rv-g: ${groups.length}` },
-    groups.map((g) => h('div', 'group', h('div', 'groupLabel', g.label), h('div', 'thumbs', g.items.map((i) => thumbs[i]!)))),
+    groups.map((g) => h('div', 'group', h('div', 'groupLabel', h('span', 'groupLong', g.label), h('span', 'groupShort', GROUP_SHORT[g.label] ?? g.label)), h('div', 'thumbs', g.items.map((i) => thumbs[i]!)))),
   );
   const musicPart = h('div', { class: 'deskBarPart musicPart', hidden: true });
   // The card's picker: which boss is fought on a fight card, which scene holds the final card (or Shuffle).
