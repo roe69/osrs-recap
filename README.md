@@ -1,92 +1,75 @@
-# OSRS Recap
+# <img src="public/icon.svg" alt="" width="32" height="32"> OSRS Recap
 
-A year in review for Old School RuneScape players and groups. Enter a name (or a group), pick the tracker that
-follows it ([Wise Old Man](https://wiseoldman.net) or [CrystalMathLabs](https://crystalmathlabs.com)) and a year,
-and the page tells the story of that year card by card, with the bosses fought on a 3D stage drawn by the
-open-source [OSRS Boss Simulator](https://github.com/roe69/osrs-boss-simulator).
-
-Try it: https://roe69.github.io/osrs-recap/ (coming once GitHub Pages is switched on for this repository).
+Your Old School RuneScape year in review - an "OSRS Wrapped" for any player or group, read from Wise Old Man or
+CrystalMathLabs, with the bosses fought on a 3D stage.
 
 ![The summary card of a player's year: XP, levels, boss kills and top boss over a 3D scene, with the card dock below](docs/screens/recap.webp)
 
-The screenshot shows game art the page loaded at runtime; that art is the property of Jagex Ltd and is not covered
-by this project's licence.
+**Try it:** https://roe69.github.io/osrs-recap/ (live once GitHub Pages is switched on) -
+[Architecture](docs/architecture.md) - [Data sources](docs/data-sources.md) - [Development](docs/development.md) -
+[Contributing](CONTRIBUTING.md)
 
-## Features
+## What you get
 
-- Player recaps: experience and the busiest month, a daily XP calendar, best day / week / month, top skills,
-  levels and new 99s, boss kills, skilling bosses, clues and minigames, personal bests, milestones, competitions.
-- Group recaps (Wise Old Man, by name or id): the members' gains over the year, achievements, joins, name changes
-  and competitions.
-- A 3D scene behind every card: the year's fires, five skills in their own places, the top bosses in their arenas
-  under a ring of their loot, and game music.
-- A card dock to jump between cards, replay, shuffle the scenes, and a shareable link per recap
-  (`?rsn=<name>&source=wom&year=2026`, or `?group=<id>&source=wom&year=2026`).
+- **The year**: XP gained, levels, boss kills, rank, efficient hours.
+- **Daily XP**: a calendar of every day, the longest streak and the best day.
+- **Best stretches**: best day, week and month.
+- **Top skills**, levels and new 99s.
+- **Top bosses on a 3D stage**: each fought in its own arena under a ring of its loot; skilling bosses too.
+- **Personal bests**, **clues and minigames**, **milestones**, **competitions**.
+- **Group recaps** (Wise Old Man groups, by name or id): the members' gains, the MVP, top bossers, milestones and
+  competitions.
+- **Game music** while the cards play.
+- **Shareable links**: `?rsn=<name>&source=wom&year=2026` or `?group=<id>&source=wom&year=2026`.
 
 ## How it works
 
-- The trackers are asked straight from your browser (both allow cross-origin requests). There is no server,
-  no account, no analytics and no cookies; nothing is sent anywhere except the tracker you picked and, for the 3D
-  stage, the [OpenRS2 archive](https://archive.openrs2.org) the simulator reads the game cache from.
-- A player recap asks only what a card can use (Wise Old Man 3 to 6 calls, CrystalMathLabs 1); a group recap
-  one call per member plus 7 to 10 more.
-- Everything is kept in the browser so the trackers are not asked twice: finished recaps in `localStorage`, and
-  every Wise Old Man answer per URL in the Cache API. A past year is kept for 7 days, the current year for 30
-  minutes, a not-found answer for 5 minutes.
-- Rate limits: identical calls in flight share one request; a 429 answer is retried after the tracker's
-  `Retry-After` (or 3 s, then 8 s) and pauses every other call to that host; a wait over 20 s gives up with
-  "The tracker is busy".
-- The stage is the simulator's page in a frame on the same origin, so it shares the game cache the simulator
-  keeps in IndexedDB: a visitor who has used the simulator downloads nothing again. Without WebGL2, or when the
-  stage fails or makes no progress for a minute, the recap plays without it.
-- A tracker only knows what it checked: an account it updated once in the year has nothing to compare. The
-  official hiscores hold only current totals (no history, no cross-origin access), so they cannot make a recap.
+- Your browser asks the tracker directly (Wise Old Man or CrystalMathLabs). No server, no account, no cookies.
+- Answers are kept in your browser, so the same recap does not ask the tracker twice (a past year 7 days, this
+  year 30 minutes).
+- The 3D stage is the open-source [OSRS Boss Simulator](https://github.com/roe69/osrs-boss-simulator) in a frame;
+  it reads the game cache from the [OpenRS2 archive](https://archive.openrs2.org) and keeps it in your browser.
+- Optional recap counter: only when the site is built with `VITE_COUNTER_URL`, the page counts that a player or
+  group recap was made - no name, group, tracker or year. Unset, it makes no counter requests.
 
-## Running locally
+Details: [docs/data-sources.md](docs/data-sources.md) (calls, rate limits, caching, the counter) and
+[docs/architecture.md](docs/architecture.md).
+
+## Quick start
 
 Node 20.19+ or 22.12+.
 
 ```sh
+git clone https://github.com/roe69/osrs-recap
+cd osrs-recap
 npm ci
 npm run dev
 ```
 
-For the 3D stage, build the simulator once and point `SIM_DIST` at its `dist` folder:
+For the 3D stage, build the simulator once next to it - see [docs/development.md](docs/development.md).
 
-```sh
-git clone https://github.com/roe69/osrs-boss-simulator ../osrs-boss-simulator
-(cd ../osrs-boss-simulator && npm ci && npm run build)
-SIM_DIST=../osrs-boss-simulator/dist npx vite
-```
+## FAQ
 
-The dev server serves the simulator's built `index.html` at `/osrs-boss-simulator/` (`SIM_DIST` defaults to
-`../osrs-boss-simulator/dist`, so the clone above works without it). Without a simulator build the recap still
-runs: the stage does not start and the cards play without it.
+**Why is my name not found?**
+The recap reads a tracker, not the official hiscores (they keep no history). Look your name up on
+[Wise Old Man](https://wiseoldman.net) (or [CrystalMathLabs](https://crystalmathlabs.com)) so it starts tracking
+you. An account the tracker checked only once in the year has nothing to compare.
 
-| Build-time variable | Default | What |
-|---|---|---|
-| `VITE_SIM_URL` | `../osrs-boss-simulator/` | The simulator page the stage frames; keep it same-origin to share its cache |
+**Can I make a recap for my clan or group?**
+Yes: pick Group and enter a Wise Old Man group name or id.
 
-## Tests
+**Do I need an account, and does it cost anything?**
+No account, no login, free.
 
-```sh
-npm run typecheck
-npm test
-npm run build
-```
+**Why is there no 3D stage?**
+It needs WebGL2. Without it, or when the stage fails or loads nothing for a minute, the cards play without it.
 
-## Project layout
+**Is this official?**
+No. It is a fan project, not affiliated with Jagex, Wise Old Man or CrystalMathLabs.
 
-| Path | What |
-|---|---|
-| `src/main.ts` | The form, loading screen and recap start |
-| `src/story.ts`, `src/cards.ts`, `src/groupCards.ts` | The card story, player cards, group cards |
-| `src/model.ts`, `src/bosses.ts` | Year data model; tracker boss names to simulator stage slots |
-| `src/sources/` | Wise Old Man and CrystalMathLabs clients, retries and the tracker cache |
-| `src/cache.ts` | Finished recaps in `localStorage` |
-| `src/stage.ts`, `src/music.ts` | The simulator stage frame and the music frame |
-| `src/scenes/` | The 3D scene scripts for each card and boss (see CONTRIBUTING.md) |
-| `src/fonts/` | The game's pixel fonts |
+## Contributing
+
+Bug reports, ideas and design critique are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
@@ -98,6 +81,9 @@ npm run build
 ## Licence
 
 MIT with attribution, see [LICENSE](LICENSE): anything built on this code, including an improved or modified
-version, must show a visible link back to https://github.com/roe69/osrs-recap. The fonts in `src/fonts/` are CC0 1.0 (RuneStar).
+version, must show a visible link back to https://github.com/roe69/osrs-recap. The fonts in `src/fonts/` are CC0
+1.0 (RuneStar).
 
-Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.
+Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd. Screenshots show
+game art the page loads at runtime; that art is the property of Jagex Ltd and is not covered by this project's
+licence.
