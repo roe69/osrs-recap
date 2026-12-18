@@ -33,7 +33,8 @@ The dev server serves the simulator's built `index.html` at `/osrs-boss-simulato
 Group recaps (Wise Old Man, by name or id): the members' overall, EHP and EHB gains over the year (one call each), the
 newest page of achievements, joins and name changes, competitions and the top of the latest three finished ones (7 to
 10 calls). A player recap asks only what a card can use (Wise Old Man: 3 to 6 calls, CrystalMathLabs 1). Finished
-recaps are kept in the browser for 30 minutes, so a reload or the same recap again asks the tracker nothing.
+recaps and every tracker answer are kept in the browser (a past year's for 7 days, the rest for 30 minutes), so a
+reload or the same recap again asks the tracker nothing, and another year asks only its year's calls.
 
 The official hiscores hold only current totals (no history, no CORS), so they cannot make a year recap.
 

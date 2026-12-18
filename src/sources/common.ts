@@ -1,5 +1,6 @@
 import { ALIASES, BOSSES } from '../bosses';
 import { keyOf } from '../model';
+import { trackerStore, ttlFor } from './httpCache';
 
 export type FailKind = 'not-found' | 'blocked' | 'network' | 'busy' | 'other';
 
@@ -44,11 +45,86 @@ export function retryAfterMs(headers: Headers, now = Date.now()): number {
 
 const busy = () => new TrackerError('busy', 'The tracker is busy (too many requests). Try again in a minute.');
 
+const aborted = () => new DOMException('Aborted', 'AbortError');
+const notFound = () => new TrackerError('not-found', 'Not found.');
+
+/** One fetch of a URL shared by every caller asking it meanwhile; `waiters` still waiting on it. */
+interface Shared {
+  promise: Promise<unknown>;
+  ctl: AbortController;
+  waiters: number;
+  onWait: Set<(ms: number) => void>;
+}
+const inflight = new Map<string, Shared>();
+
 /**
- * GET a JSON document; network and CORS refusals both surface as a TypeError from fetch. `onWait` hears each
- * rate-limit wait (ms) before it starts and 0 once it is over.
+ * GET a JSON document, from the tracker cache (httpCache.ts) when a good answer is kept. Identical requests in flight
+ * share one fetch: a caller aborting only leaves it, the fetch itself is aborted once every caller has. `onWait`
+ * hears each rate-limit wait (ms) before it starts and 0 once it is over.
  */
-export async function getJson(url: string, signal?: AbortSignal, onWait?: (ms: number) => void): Promise<unknown> {
+export function getJson(url: string, signal?: AbortSignal, onWait?: (ms: number) => void): Promise<unknown> {
+  if (signal?.aborted) return Promise.reject(aborted());
+  let s = inflight.get(url);
+  if (!s) {
+    const ctl = new AbortController();
+    const listeners = new Set<(ms: number) => void>();
+    const shared: Shared = { ctl, waiters: 0, onWait: listeners, promise: Promise.resolve() };
+    shared.promise = load(url, ctl.signal, (ms) => listeners.forEach((f) => f(ms))).finally(() => {
+      if (inflight.get(url) === shared) inflight.delete(url);
+    });
+    shared.promise.catch(() => {});
+    inflight.set(url, shared);
+    s = shared;
+  }
+  const sh = s;
+  sh.waiters++;
+  if (onWait) sh.onWait.add(onWait);
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const leave = () => {
+      done = true;
+      signal?.removeEventListener('abort', onAbort);
+      if (onWait) sh.onWait.delete(onWait);
+      sh.waiters--;
+    };
+    const onAbort = () => {
+      if (done) return;
+      leave();
+      reject(aborted());
+      if (sh.waiters === 0) {
+        if (inflight.get(url) === sh) inflight.delete(url);
+        sh.ctl.abort();
+      }
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    sh.promise.then(
+      (v) => {
+        if (done) return;
+        leave();
+        resolve(v);
+      },
+      (e) => {
+        if (done) return;
+        leave();
+        reject(e);
+      },
+    );
+  });
+}
+
+function parse(status: number, body: string): unknown {
+  if (status === 404) throw notFound();
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new TrackerError('other', 'The tracker sent something that is not JSON.');
+  }
+}
+
+async function load(url: string, signal: AbortSignal, onWait: (ms: number) => void): Promise<unknown> {
+  const store = trackerStore();
+  const kept = await store.get(url).catch(() => null);
+  if (kept && Date.now() - kept.at < kept.ttl) return parse(kept.status, kept.body);
   const host = new URL(url, globalThis.location?.href ?? 'http://localhost/').host;
   let res: Response;
   for (let attempt = 0; ; attempt++) {
@@ -76,13 +152,25 @@ export async function getJson(url: string, signal?: AbortSignal, onWait?: (ms: n
     }
     coolUntil.set(host, Math.max(coolUntil.get(host) ?? 0, Date.now() + ms));
   }
-  if (res.status === 404) throw new TrackerError('not-found', 'Not found.');
-  if (!res.ok) throw new TrackerError('other', `The tracker answered ${res.status}.`);
-  try {
-    return await res.json();
-  } catch {
-    throw new TrackerError('other', 'The tracker sent something that is not JSON.');
+  const keep = (status: number, body: string, value: unknown) => {
+    const at = Date.now();
+    void store.put(url, { at, ttl: ttlFor(url, status, value, at), status, body }).catch(() => {});
+  };
+  if (res.status === 404) {
+    keep(404, '', null);
+    throw notFound();
   }
+  if (!res.ok) throw new TrackerError('other', `The tracker answered ${res.status}.`);
+  let body: string;
+  try {
+    body = await res.text();
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new TrackerError('blocked', 'The tracker could not be reached from this page.');
+  }
+  const value = parse(res.status, body);
+  keep(res.status, body, value);
+  return value;
 }
 
 /** A load so far: calls settled of calls known (the total only grows), what it is on, and a rate-limit wait (ms). */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrackerError, type LoadProgress } from './sources/common';
+import { useTrackerStore } from './sources/httpCache';
 import { fetchWom, fetchWomGroup } from './sources/wom';
 
 // A fetch whose answers the test hands out by hand; a call still open when its signal aborts rejects as an abort.
@@ -12,6 +13,7 @@ let calls: Call[] = [];
 
 beforeEach(() => {
   calls = [];
+  useTrackerStore(null);
   vi.stubGlobal('localStorage', undefined);
   vi.stubGlobal('fetch', (url: string, init: { signal?: AbortSignal }) =>
     new Promise<Response>((resolve, reject) => {

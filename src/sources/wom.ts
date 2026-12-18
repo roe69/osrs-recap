@@ -4,7 +4,7 @@
 // competitions and name changes go out with the gains call. A group's: its members' overall / EHP / EHB gains (one call each), the newest page
 // of its achievements, joins and name changes, its competitions and the top of the latest few finished ones.
 import { ALIASES, BOSSES } from '../bosses';
-import { cached, cacheKey } from '../cache';
+import { cached, cacheKey, recapTtl } from '../cache';
 import {
   dailyGains, gain, keyOf, levelFor, monthlyGains, SKILLS, yearBounds, type GroupCompetition, type GroupGain,
   type GroupYear, type SkillGain, type YearData,
@@ -118,7 +118,7 @@ async function loadWom(name: string, year: number, signal?: AbortSignal, onProgr
 }
 
 export function fetchWom(name: string, year: number, signal?: AbortSignal, onProgress?: OnProgress): Promise<YearData> {
-  return cached(cacheKey('player', 'wom', name, year), () => loadWom(name, year, signal, onProgress));
+  return cached(cacheKey('player', 'wom', name, year), () => loadWom(name, year, signal, onProgress), recapTtl(year));
 }
 
 const inYear = (d: Date, year: number) => !Number.isNaN(d.getTime()) && d.getUTCFullYear() === year;
@@ -302,7 +302,7 @@ async function loadWomGroup(id: number, year: number, known: string | null, sign
 }
 
 export function fetchWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal, onProgress?: OnProgress): Promise<GroupYear> {
-  return cached(cacheKey('group', 'wom', id, year), () => loadWomGroup(id, year, known, signal, onProgress));
+  return cached(cacheKey('group', 'wom', id, year), () => loadWomGroup(id, year, known, signal, onProgress), recapTtl(year));
 }
 
 function groupGain(rows: Obj[] | undefined): GroupGain | null {

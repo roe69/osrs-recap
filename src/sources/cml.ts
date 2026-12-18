@@ -3,7 +3,7 @@
 // first, no Sailing). Skills only: CML has no boss or activity data. The format is read from its API page; at the time
 // of writing every call answers -3 (its database error), so a live answer is UNVERIFIED and anything else is refused.
 import { dailyGains, gain, levelFor, monthlyGains, SKILLS, yearBounds, type SkillGain, type YearData } from '../model';
-import { cached, cacheKey } from '../cache';
+import { cached, cacheKey, recapTtl } from '../cache';
 import { TrackerError } from './common';
 
 const API = 'https://crystalmathlabs.com/tracker/api.php';
@@ -46,7 +46,7 @@ export function parseCml(text: string): CmlPoint[] {
 }
 
 export function fetchCml(name: string, year: number, signal?: AbortSignal): Promise<YearData> {
-  return cached(cacheKey('player', 'cml', name, year), async () => ({ value: await loadCml(name, year, signal), whole: true }));
+  return cached(cacheKey('player', 'cml', name, year), async () => ({ value: await loadCml(name, year, signal), whole: true }), recapTtl(year));
 }
 
 async function loadCml(name: string, year: number, signal?: AbortSignal): Promise<YearData> {
