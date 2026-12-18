@@ -217,10 +217,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
     title: 'That was the year',
     empty: true,
     boss: null,
-    views: [
-      { kind: 'tiles', items: tiles.slice(0, 4) },
-      ...(tiles.length > 4 ? [{ kind: 'tiles', items: tiles.slice(4, 8) } as View] : []),
-    ],
+    views: [{ kind: 'tiles', items: tiles.slice(0, 8), grid: true }],
     scene: { id: 'summary', empty: true, from },
   });
 

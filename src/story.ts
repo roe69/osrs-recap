@@ -1,12 +1,12 @@
 // The recap's story: one card at a time over the stage, each card's stat panel stepping through its views while its
 // scene plays. The card's clock stands still while the stage is loading a swap (sim:loading) or the reader holds it.
-import { isRotation, ROW_MS, type Card, type Recap, type View } from './cards';
+import { isRotation, ROW_MS, type Card, type Recap, type Tile, type View } from './cards';
 import { full, h, MONTHS, short } from './dom';
 import { dropdown } from './dropdown';
 import { hideTip, tips } from './tip';
 import { sceneName } from './sceneNames';
 import { SKILL_SLOT } from './bosses';
-import { sceneFor, seeded, type SceneInput, type SceneRotation } from './scenes/scenes.js';
+import { sceneFor, seeded, shuffled, type SceneInput, type SceneRotation } from './scenes/scenes.js';
 import type { Stage } from './stage';
 
 const TICK_MS = 100;
@@ -176,8 +176,56 @@ function heatmap(v: Extract<View, { kind: 'heat' }>): HTMLElement {
   );
 }
 
-/** The stat panel's content for one view. */
-function spotStep(v: View, run: boolean): HTMLElement {
+const tileEl = (it: Tile, cls = 'spotTile') =>
+  h('div', cls, h('span', 'summaryLabel', it.label), h('span', 'spotTileValue', it.value), it.note ? h('span', 'summaryNote', it.note) : null);
+// The summary grid: 2 to 4 columns of at least 100px, 24px kept between two values.
+const TILE_COL_PX = 100;
+const TILE_GAP_PX = 24;
+
+/**
+ * Places a tile grid's tiles: each takes the columns its widest line needs, rows are packed in order, as even as
+ * they come (5 tiles: 3 and 2) and centred on half columns; the lead tile has a row of its own. Run once the grid
+ * is in the page, and again when its width changes.
+ */
+function layoutTiles(grid: HTMLElement): void {
+  const w = grid.clientWidth;
+  if (!w) return;
+  const tiles = [...grid.children] as HTMLElement[];
+  const lead = (t: HTMLElement) => t.classList.contains('spotTileLead');
+  const natural = tiles.map((t) => Math.max(...[...t.children].map((c) => c.scrollWidth)) + TILE_GAP_PX);
+  // Equal columns as wide as the widest short tile (one that fits half the panel); a longer one spans more.
+  const short = natural.filter((n, i) => !lead(tiles[i]!) && n <= w / 2);
+  const max = Math.max(2, Math.min(4, Math.floor(w / Math.max(TILE_COL_PX, ...short))));
+  const col = w / max;
+  const need = tiles.map((t, i) => (lead(t) ? max : Math.min(max, Math.max(1, Math.ceil(natural[i]! / col)))));
+  const units = need.reduce((a, b) => a + b, 0);
+  const cols = Math.min(max, Math.max(...need, Math.ceil(units / Math.ceil(units / max))));
+  const rows: number[][] = [];
+  let used = cols;
+  need.forEach((n, i) => {
+    if (used + n > cols || lead(tiles[i]!)) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1]!.push(i);
+    used += n;
+  });
+  grid.style.gridTemplateColumns = `repeat(${2 * cols}, minmax(0, 1fr))`;
+  rows.forEach((row, r) => {
+    const width = row.reduce((a, i) => a + need[i]!, 0);
+    let at = 1 + (cols - width);
+    row.forEach((i, k) => {
+      const t = tiles[i]!;
+      t.style.gridRow = String(r + 1);
+      t.style.gridColumn = `${at} / span ${2 * need[i]!}`;
+      t.classList.toggle('rowStart', k === 0);
+      at += 2 * need[i]!;
+    });
+  });
+}
+
+/** The stat panel's content for one view; `lead` heads a grid on a row of its own. */
+function spotStep(v: View, run: boolean, lead: Tile | null = null): HTMLElement {
   const label = (t?: string) => (t ? h('span', 'spotLabel', t) : null);
   if (v.kind === 'tiles') {
     return h(
@@ -186,8 +234,9 @@ function spotStep(v: View, run: boolean): HTMLElement {
       label(v.label),
       h(
         'div',
-        'spotTiles',
-        v.items.map((it) => h('div', 'spotTile', h('span', 'summaryLabel', it.label), h('span', 'spotTileValue', it.value), it.note ? h('span', 'summaryNote', it.note) : null)),
+        v.grid ? 'spotTiles spotTilesGrid' : 'spotTiles',
+        v.grid && lead ? tileEl(lead, 'spotTile spotTileLead') : null,
+        v.items.map((it) => tileEl(it)),
       ),
     );
   }
@@ -248,7 +297,14 @@ export interface StoryOpts {
    * later visit opens on the summary.
    */
   seenKey?: string | null;
+  /** A tile heading the summary's panel (the recaps made), null while unknown. */
+  summaryLead?: () => Tile | null;
 }
+
+// The summary's "Bosses: all": each boss holds twice the mean of the summary's own scene turns (4x under reduced
+// motion), within these bounds.
+const BOSS_HOLD_MIN_MS = 16000;
+const BOSS_HOLD_MAX_MS = 40000;
 
 // Wheel: one step per gesture. The deltas of a gesture add up to WHEEL_STEP px before it moves; after a move nothing
 // moves again for WHEEL_COOLDOWN_MS, nor until the wheel has been still for WHEEL_GAP_MS (trackpad inertia).
@@ -346,9 +402,11 @@ export interface Story {
   stop(): void;
   setBusy(on: boolean): void;
   release(): void;
+  /** The summary's lead tile changed. */
+  refresh(): void;
 }
 
-export function playStory({ host, recap, stage, waiting: wait, onNew, music = null, seenKey = null }: StoryOpts): Story {
+export function playStory({ host, recap, stage, waiting: wait, onNew, music = null, seenKey = null, summaryLead }: StoryOpts): Story {
   let waiting = wait;
   const { cards, outfit, seed } = recap;
   let at = 0;
@@ -453,13 +511,21 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   };
   const viewStart = (c: Card, i: number) => viewTimes(c).slice(0, i).reduce((a, b) => a + b, 0);
 
+  const layoutGrid = () => {
+    const grid = spot.querySelector<HTMLElement>('.spotTilesGrid');
+    if (grid) layoutTiles(grid);
+  };
+  // Widths are measured in the pixel font: again once it is in.
+  void document.fonts?.ready.then(layoutGrid);
+
   function showView(i: number, enter: boolean): void {
     const c = card();
     const views = viewsOf(c);
     const v = views[Math.max(0, Math.min(views.length - 1, i))];
     viewAt = i;
     hideTip();
-    spot.replaceChildren(...(v ? [spotStep(v, true)] : []), spotFill);
+    spot.replaceChildren(...(v ? [spotStep(v, true, summaryLead?.() ?? null)] : []), spotFill);
+    layoutGrid();
     if (enter) spot.classList.add('spotEnter');
     else spot.classList.remove('spotEnter');
     // The wash crossing the panel over this view's time.
@@ -481,6 +547,46 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const picked = new Map<string, string>();
   /** The final card's scene held by hand (an index into its rotation), null = Shuffle. */
   let pinned: number | null = null;
+  /** The final card fighting the bosses instead of its scenes: 'all' turns through them, a slot holds that one. */
+  let bossPick: string | null = null;
+  let bossDeck: string[] = [];
+  let bossI = 0;
+  let bossAcc = 0;
+  let bossLap = 0;
+  // A boss card's scene with another boss: the first boss list, else any fight card.
+  const fightCard = cards.find((c) => c.rows && !c.empty) ?? cards.find((c) => !c.empty) ?? null;
+  const summaryBosses = () => (stage && fightCard ? recap.bossChoices.filter((b) => stage.has(b.slot)) : []);
+  const bossHold = () => {
+    const t = rot?.set.times?.length ? rot.set.times : [rot?.set.every ?? 0];
+    const mean = t.reduce((a, b) => a + b, 0) / t.length;
+    const ms = Math.min(BOSS_HOLD_MAX_MS, Math.max(BOSS_HOLD_MIN_MS, 2 * mean));
+    return matchMedia('(prefers-reduced-motion: reduce)').matches ? 2 * ms : ms;
+  };
+  /** Deals the bosses afresh each lap, never the last one shown first. */
+  function dealBosses(): void {
+    const slots = summaryBosses().map((b) => b.slot);
+    const last = bossDeck[bossDeck.length - 1];
+    bossDeck = shuffled(slots, seeded(seed + 104729 * (bossLap + 1)));
+    if (bossDeck.length > 1 && bossDeck[0] === last) bossDeck.push(bossDeck.shift()!);
+    bossLap++;
+    bossI = 0;
+  }
+  function stageBoss(): void {
+    if (!stage || !fightCard || !bossPick) return;
+    if (bossPick === 'all' && !bossDeck.length) dealBosses();
+    const slot = bossPick === 'all' ? bossDeck[bossI % Math.max(1, bossDeck.length)] : bossPick;
+    if (!slot || !stage.has(slot)) return;
+    target = slot;
+    const set = sceneFor(inputOf(fightCard, slot), outfit, seed, showing);
+    // One group: each boss fades into the next.
+    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false, group: 'summary-bosses' });
+  }
+  function turnBoss(): void {
+    bossAcc = 0;
+    bossI++;
+    if (bossI >= bossDeck.length) dealBosses();
+    stageBoss();
+  }
 
   function stageRow(c: Card, i: number): void {
     if (!stage) return;
@@ -528,12 +634,14 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
       sendRotation();
       return;
     }
+    if (c.id === 'summary' && bossPick) return stageBoss();
     if (!c.empty && c.boss) target = c.boss;
     stage?.set({ target, scene: set, empty: c.empty, group: null });
   }
   function sendRotation(): void {
     if (!rot) return;
     const c = card();
+    if (c.id === 'summary' && bossPick) return stageBoss();
     const n = rot.set.rotate.length;
     const at = c.id === 'summary' && pinned !== null ? pinned : rot.i % n;
     const scene = rot.set.rotate[at]!;
@@ -667,17 +775,31 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
       }, { up: true, label: 'Boss on stage', split: 1 });
       varyBox.append(dd.el);
       varyBox.hidden = false;
-    } else if (c.id === 'summary' && rot && rot.set.rotate.length > 1) {
-      const names = rot.set.rotate.map((sc, i) => sceneName(sc, i));
-      const choices = [{ value: 'shuffle', label: 'Shuffle' }, ...names.map((n, i) => ({ value: String(i), label: n }))];
-      const dd = dropdown('scene-pick', choices, pinned === null ? 'shuffle' : String(pinned), (v) => {
-        pinned = v === 'shuffle' ? null : Number(v);
+    } else if (c.id === 'summary' && ((rot && rot.set.rotate.length > 1) || summaryBosses().length > 1)) {
+      // Shuffle and "Bosses: all" turn by themselves; then each scene, then each boss, held.
+      const names = rot ? rot.set.rotate.map((sc, i) => sceneName(sc, i)) : [];
+      const bosses = summaryBosses();
+      const choices = [
+        { value: 'shuffle', label: 'Shuffle' },
+        ...(bosses.length > 1 ? [{ value: 'boss:all', label: 'Bosses: all' }] : []),
+        ...names.map((n, i) => ({ value: String(i), label: n })),
+        ...bosses.map((b) => ({ value: `boss:${b.slot}`, label: b.name, hint: 'Boss' })),
+      ];
+      const now = bossPick ? `boss:${bossPick}` : pinned === null ? 'shuffle' : String(pinned);
+      const dd = dropdown('scene-pick', choices, now, (v) => {
+        const was = bossPick;
+        bossPick = v.startsWith('boss:') ? v.slice(5) : null;
+        pinned = bossPick || v === 'shuffle' ? null : Number(v);
         if (rot) {
           if (pinned !== null) rot.i = pinned;
           rot.acc = 0;
         }
-        sendRotation();
-      }, { up: true, label: 'Scene on stage', split: 1 });
+        bossAcc = 0;
+        if (bossPick === 'all' && was !== 'all') dealBosses();
+        if (bossPick) stageBoss();
+        else if (rot) sendRotation();
+        else stageCard(c);
+      }, { up: true, label: 'Scene on stage', split: bosses.length > 1 ? 2 : 1 });
       varyBox.append(dd.el);
       varyBox.hidden = false;
     }
@@ -744,6 +866,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
 
   // The stage under the stack on a narrow screen: the sim frames each scene in what is left above it.
   function sendInset(): void {
+    layoutGrid();
     // The stack ends one gap over the bar, whatever height the bar wraps to.
     info.style.setProperty('--rv-bar-h', `${bar.offsetHeight}px`);
     // The bar and the stack stand on the dock while it is up; a wide stage frames its scene above it.
@@ -766,7 +889,9 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (document.hidden || busy || waiting) return;
     const c = card();
     // A rotation keeps turning while the card is held (a reader watching it would otherwise see one scene).
-    if (rot && rot.set.rotate.length > 1 && !(c.id === 'summary' && pinned !== null)) {
+    if (c.id === 'summary' && bossPick) {
+      if (bossPick === 'all' && bossDeck.length > 1 && (bossAcc += dt) >= bossHold()) turnBoss();
+    } else if (rot && rot.set.rotate.length > 1 && !(c.id === 'summary' && pinned !== null)) {
       rot.acc += dt;
       const n = rot.set.rotate.length;
       const ms = rot.set.times?.[rot.i % n] ?? rot.set.every;
@@ -889,6 +1014,17 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
       scene.remove();
     },
     setBusy,
+    refresh() {
+      if (card().id !== 'summary') return;
+      const t = summaryLead?.() ?? null;
+      const grid = spot.querySelector('.spotTilesGrid');
+      if (!t || !grid) return;
+      const el = tileEl(t, 'spotTile spotTileLead');
+      const old = grid.querySelector('.spotTileLead');
+      if (old) old.replaceWith(el);
+      else grid.prepend(el);
+      layoutTiles(grid as HTMLElement);
+    },
     release() {
       if (!waiting) return;
       waiting = false;

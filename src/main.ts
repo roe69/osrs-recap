@@ -1,5 +1,5 @@
 import './style.css';
-import { h } from './dom';
+import { full, h } from './dom';
 import type { GroupYear, SourceId, YearData } from './model';
 import { buildRecap, type Recap } from './cards';
 import { buildGroupRecap } from './groupCards';
@@ -11,6 +11,8 @@ import { fetchWom, fetchWomGroup, searchWomGroups, womGroupUrl, womProfileUrl, t
 import { canDrawStage, Stage } from './stage';
 import { keepSnapped } from './snap';
 import { startMusic, type Music } from './music';
+import { countLine, counter } from './counter';
+import type { Tile } from './cards';
 
 interface Source {
   id: SourceId;
@@ -89,7 +91,19 @@ function showForm(prefill: Prefill = {}): void {
   clear();
   dropStage();
   const ctl = new AbortController();
-  teardown = () => ctl.abort();
+  // The recaps made so far, once the counter answers (nothing without one).
+  const countEl = h('p', { class: 'formCount', hidden: true });
+  const paintCount = () => {
+    const t = counter.totals();
+    countEl.hidden = !t;
+    if (t) countEl.textContent = countLine(t);
+  };
+  paintCount();
+  const unlisten = counter.listen(paintCount);
+  teardown = () => {
+    ctl.abort();
+    unlisten();
+  };
   const now = new Date().getUTCFullYear();
   let source: SourceId = prefill.source ?? ((localStorage.getItem(SOURCE_KEY) as SourceId) || 'wom');
   if (!SOURCES.some((s) => s.id === source)) source = 'wom';
@@ -234,6 +248,7 @@ function showForm(prefill: Prefill = {}): void {
     ),
     err,
     go,
+    countEl,
   );
   app.append(h('div', 'center', form));
   name.focus();
@@ -367,6 +382,14 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
     load.asking(null);
   }
   if (ctl.signal.aborted) return;
+  // Never awaited: the recap goes on whatever the counter does.
+  void counter.count(target.kind, sourceId, target.kind === 'player' ? target.name : String(target.id), year);
+  // The recaps made, first on the summary's panel.
+  const summaryLead = (): Tile | null => {
+    const t = counter.totals();
+    return t ? { label: 'Recaps made', value: full(t.player + t.group), note: `${full(t.player)} players, ${full(t.group)} groups` } : null;
+  };
+  const unlisten = counter.listen(() => story?.refresh());
 
   if (stage && !recap.ring.length) dropStage();
   if (stage) {
@@ -379,26 +402,28 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
       if (!keep) {
         dropStage();
         story?.stop();
-        story = playStory({ host: page, recap, stage: null, waiting: false, onNew, music: music?.control, seenKey });
+        story = playStory({ host: page, recap, stage: null, waiting: false, onNew, music: music?.control, seenKey, summaryLead });
       } else story?.release();
       page.classList.add('live');
       load.hide();
     };
     stage.setRing(recap.ring, first);
-    story = playStory({ host: page, recap, stage, waiting: true, onNew, music: music?.control, seenKey });
+    story = playStory({ host: page, recap, stage, waiting: true, onNew, music: music?.control, seenKey, summaryLead });
   } else {
-    story = playStory({ host: page, recap, stage: null, waiting: false, onNew, music: music?.control, seenKey });
+    story = playStory({ host: page, recap, stage: null, waiting: false, onNew, music: music?.control, seenKey, summaryLead });
     page.classList.add('live');
     load.hide();
   }
   teardown = () => {
     ctl.abort();
+    unlisten();
     story?.stop();
   };
 }
 
 // ---- boot ---------------------------------------------------------------------------------------------------------
 
+void counter.load();
 const params = new URLSearchParams(location.search);
 const rsn = params.get('rsn')?.trim();
 const groupId = Number(params.get('group'));

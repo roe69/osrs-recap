@@ -15,7 +15,7 @@ export interface Tile {
 }
 
 export type View =
-  | { kind: 'tiles'; label?: string; items: Tile[] }
+  | { kind: 'tiles'; label?: string; items: Tile[]; /** Rows of tiles (the summary's one panel). */ grid?: boolean }
   | { kind: 'row'; label: string; i: number; name: string; value: string; ehb?: string; meta?: string }
   | { kind: 'bars'; label: string; values: number[]; mark: number; fmt: 'xp' }
   | { kind: 'list'; label: string; items: Tile[] }
@@ -487,10 +487,7 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
     title: 'That was your year',
     empty: true,
     boss: null,
-    views: [
-      { kind: 'tiles', items: tiles.slice(0, 4) },
-      ...(tiles.length > 4 ? [{ kind: 'tiles', items: tiles.slice(4, 8) } as View] : []),
-    ],
+    views: [{ kind: 'tiles', items: tiles.slice(0, 8), grid: true }],
     scene: { id: 'summary', empty: true, from },
   });
 

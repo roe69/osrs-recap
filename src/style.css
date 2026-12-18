@@ -193,6 +193,7 @@ a { color: var(--rv-gold); }
   cursor: pointer;
 }
 .go:hover, .go:focus-visible { background: rgba(201, 166, 107, 0.28); outline: none; }
+.formCount { margin: 10px 0 0; color: var(--rv-grey); font-size: 16px; line-height: 1.25; text-align: center; text-shadow: var(--rv-drop); }
 
 /* ---- the recap page ---- */
 .recapStage { position: absolute; inset: 0; overflow: hidden; container-type: size; container-name: recap; }
@@ -470,6 +471,36 @@ a { color: var(--rv-gold); }
   border-left: 1px solid var(--rv-line);
 }
 .spotTile:first-child { border-left-color: transparent; }
+/* The summary's one panel: a grid of half columns placed by layoutTiles (story.ts) - each tile one column or more
+   (a long value), each row centred, a hairline before every tile but a row's first. */
+/* The panel at its full width, so the tiles are measured against the width they get. */
+.spotWrap:has(.spotTilesGrid) {
+  --rv-panel-w: round(down, clamp(20rem, 100cqi - 2 * var(--rv-nav) - 4rem, 40rem), 2px);
+  grid-template-columns: var(--rv-nav) var(--rv-panel-w) var(--rv-nav);
+}
+.spot:has(.spotTilesGrid) { width: 100%; }
+.spotTilesGrid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  row-gap: 8px;
+  width: 100%;
+  margin-inline: 0;
+}
+.spotTilesGrid > .spotTile {
+  min-width: 0;
+  margin-left: 0;
+  padding: 2px 12px;
+  border-left: 1px solid var(--rv-line);
+}
+.spotTilesGrid > .spotTile.rowStart { border-left-color: transparent; }
+.spotTilesGrid .summaryLabel, .spotTilesGrid .spotTileValue, .spotTilesGrid .summaryNote {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Room for the drop shadow the clip would cut. */
+.spotTilesGrid .spotTileValue { padding-bottom: 2px; }
 .summaryLabel {
   color: var(--rv-gold);
   font-family: var(--rv-bold);
@@ -933,7 +964,7 @@ a { color: var(--rv-gold); }
 /* A phone: the stack takes the full width. */
 @container recap (max-width: 520px) {
   .info.infoDesk { --rv-pad-x: 8px; }
-  .spotWrap { --rv-panel-w: 1fr; column-gap: 6px; }
+  .spotWrap, .spotWrap:has(.spotTilesGrid) { --rv-panel-w: 1fr; column-gap: 6px; }
   .spot { padding-inline: 10px; }
   .spotTiles { --rv-tile-pad: 0.5rem; }
   .spotTileValue { white-space: normal; text-wrap: balance; }
