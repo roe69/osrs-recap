@@ -4,12 +4,102 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <link rel="icon" href="data:," />
-    <title>OSRS Recap</title>
-    <meta name="description" content="Your year in Old School RuneScape: experience, levels, bosses and clues from Wise Old Man or CrystalMathLabs." />
+    <meta name="theme-color" content="#0b0606" />
+    <title>OSRS Recap 2026 - Old School RuneScape Wrapped, your year in review</title>
+    <meta name="description" content="OSRS Wrapped for any Old School RuneScape player or group: a 2026 year in review from Wise Old Man or CrystalMathLabs with XP, bosses on a 3D stage, clues and the group MVP. Free, no login." />
+    <link rel="canonical" href="https://roe69.github.io/osrs-recap/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OSRS Recap" />
+    <meta property="og:title" content="OSRS Recap - Old School RuneScape Wrapped, your year in review" />
+    <meta property="og:description" content="A year in review for any OSRS player or Wise Old Man group: XP, best days, top bosses on a 3D stage, clues, milestones and the group MVP." />
+    <meta property="og:url" content="https://roe69.github.io/osrs-recap/" />
+    <meta property="og:image" content="https://roe69.github.io/osrs-recap/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The summary card of a group's year: XP, EHB, EHP, members, MVP and competitions over a 3D scene" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OSRS Recap - Old School RuneScape Wrapped, your year in review" />
+    <meta name="twitter:description" content="A year in review for any OSRS player or Wise Old Man group, with the top bosses on a 3D stage." />
+    <meta name="twitter:image" content="https://roe69.github.io/osrs-recap/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "OSRS Recap",
+        "alternateName": ["OSRS Wrapped", "Old School RuneScape year in review"],
+        "url": "https://roe69.github.io/osrs-recap/",
+        "description": "A year in review for any Old School RuneScape player or Wise Old Man group, read from Wise Old Man or CrystalMathLabs, with the top bosses on a 3D stage.",
+        "applicationCategory": "GameApplication",
+        "applicationSubCategory": "EntertainmentApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "A modern browser; the 3D stage needs WebGL2",
+        "image": "https://roe69.github.io/osrs-recap/og.png",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://github.com/roe69/osrs-recap/blob/main/LICENSE",
+        "codeRepository": "https://github.com/roe69/osrs-recap"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why is my name not found?",
+            "acceptedAnswer": { "@type": "Answer", "text": "The recap reads a tracker, not the official hiscores, which keep no history. Look your name up on Wise Old Man (or CrystalMathLabs) so it starts tracking you. A tracker only knows what it checked: an account it checked once in the year has nothing to compare." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I make a recap for my clan or group?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Pick Group and enter a Wise Old Man group name or id: the recap shows the members' gains, the MVP, the top bossers, milestones and competitions." }
+          },
+          {
+            "@type": "Question",
+            "name": "Why is there no 3D stage?",
+            "acceptedAnswer": { "@type": "Answer", "text": "The stage needs WebGL2. Without it, or when the stage fails or loads nothing for a minute, the cards play without it." }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need an account, and does it cost anything?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No account and no login; it is free. Your browser asks the tracker directly and keeps the answers so the tracker is not asked twice." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is this an official Jagex recap?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. It is an open-source fan project, not affiliated with or endorsed by Jagex Ltd." }
+          }
+        ]
+      }
+    </script>
+    <style>
+      /* The crawler-facing intro below, off screen; the app replaces it when it starts. */
+      .seoIntro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .noscript { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #efe1bf; font: 16px/1.5 sans-serif; }
+      .noscript a { color: #c9a66b; }
+    </style>
   </head>
   <body>
-    <main id="app"></main>
+    <main id="app">
+      <div class="seoIntro">
+        <h1>OSRS Recap - Old School RuneScape Wrapped</h1>
+        <p>A year in review for any Old School RuneScape player or Wise Old Man group, read from Wise Old Man or CrystalMathLabs: XP, best days, top skills, boss kills with the top bosses on a 3D stage, personal bests, clues, milestones, competitions and the group MVP.</p>
+      </div>
+    </main>
+    <noscript>
+      <div class="noscript">
+        <h1>OSRS Recap - Old School RuneScape Wrapped</h1>
+        <p>A year in review for any Old School RuneScape player or Wise Old Man group, from Wise Old Man or CrystalMathLabs. The recap runs in your browser and needs JavaScript.</p>
+        <p><a href="https://github.com/roe69/osrs-recap">Source code and documentation on GitHub</a> - <a href="https://wiseoldman.net">Wise Old Man</a> - <a href="https://crystalmathlabs.com">CrystalMathLabs</a></p>
+        <p>Not affiliated with or endorsed by Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
