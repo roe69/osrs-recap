@@ -15,7 +15,14 @@ export interface Tile {
 }
 
 export type View =
-  | { kind: 'tiles'; label?: string; items: Tile[]; /** Rows of tiles (the summary's one panel). */ grid?: boolean }
+  | {
+      kind: 'tiles';
+      label?: string;
+      items: Tile[];
+      /** The summary's one panel: the figures four to a row, `names` side by side under them. */
+      grid?: boolean;
+      names?: Tile[];
+    }
   | { kind: 'row'; label: string; i: number; name: string; value: string; ehb?: string; meta?: string }
   | { kind: 'bars'; label: string; values: number[]; mark: number; fmt: 'xp' }
   | { kind: 'list'; label: string; items: Tile[] }
@@ -474,20 +481,21 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
   const tiles: Tile[] = [];
   if (xp > 0) tiles.push({ label: 'XP', value: short(xp) });
   if (levels > 0) tiles.push({ label: 'Levels', value: `+${full(levels)}` });
-  if (kills > 0) tiles.push({ label: 'Boss kills', value: full(kills) });
-  if (rows[0]) tiles.push({ label: 'Top boss', value: rows[0].name });
   if (days.active >= 5) tiles.push({ label: 'Days with XP', value: full(days.active) });
-  if (skills[0]) tiles.push({ label: 'Top skill', value: skillName(skills[0].key) });
+  if (d.ehp > 0) tiles.push({ label: 'EHP', value: hours(d.ehp) });
+  if (kills > 0) tiles.push({ label: 'Boss kills', value: full(kills) });
   if (clues > 0) tiles.push({ label: 'Clues', value: full(clues) });
   if (d.ehb > 0) tiles.push({ label: 'EHB', value: hours(d.ehb) });
-  if (d.ehp > 0) tiles.push({ label: 'EHP', value: hours(d.ehp) });
+  const named: Tile[] = [];
+  if (skills[0]) named.push({ label: 'Top skill', value: skillName(skills[0].key) });
+  if (rows[0]) named.push({ label: 'Top boss', value: rows[0].name });
   cards.push({
     id: 'summary',
     eyebrow: `${d.name}, ${d.year}`,
     title: 'That was your year',
     empty: true,
     boss: null,
-    views: [{ kind: 'tiles', items: tiles.slice(0, 8), grid: true }],
+    views: [{ kind: 'tiles', items: tiles, grid: true, names: named }],
     scene: { id: 'summary', empty: true, from },
   });
 

@@ -205,19 +205,20 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
   const tiles: Tile[] = [];
   if (g.xp) tiles.push({ label: 'XP', value: short(g.xp.total) });
   if (g.ehb) tiles.push({ label: 'EHB', value: hours(g.ehb.total) });
-  tiles.push({ label: 'Members', value: full(g.members) });
-  if (mvp) tiles.push({ label: 'MVP', value: mvp.name });
   if (g.ehp) tiles.push({ label: 'EHP', value: hours(g.ehp.total) });
-  if (bossers[0]) tiles.push({ label: 'Top bosser', value: bossers[0].name });
+  tiles.push({ label: 'Members', value: full(g.members) });
   if (comps.length) tiles.push({ label: 'Competitions', value: full(comps.length) });
   if (g.achievements?.all && ach.length) tiles.push({ label: 'Milestones', value: full(ach.length) });
+  const named: Tile[] = [];
+  if (mvp) named.push({ label: 'MVP', value: mvp.name });
+  if (bossers[0]) named.push({ label: 'Top bosser', value: bossers[0].name });
   cards.push({
     id: 'summary',
     eyebrow: `${g.name}, ${g.year}`,
     title: 'That was the year',
     empty: true,
     boss: null,
-    views: [{ kind: 'tiles', items: tiles.slice(0, 8), grid: true }],
+    views: [{ kind: 'tiles', items: tiles, grid: true, names: named }],
     scene: { id: 'summary', empty: true, from },
   });
 

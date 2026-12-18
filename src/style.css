@@ -471,36 +471,58 @@ a { color: var(--rv-gold); }
   border-left: 1px solid var(--rv-line);
 }
 .spotTile:first-child { border-left-color: transparent; }
-/* The summary's one panel: a grid of half columns placed by layoutTiles (story.ts) - each tile one column or more
-   (a long value), each row centred, a hairline before every tile but a row's first. */
-/* The panel at its full width, so the tiles are measured against the width they get. */
-.spotWrap:has(.spotTilesGrid) {
+/* The summary's one panel (summaryEl, story.ts): the recaps made on a line, the figures four to a row in equal
+   columns, the names under them in two; a hairline before every tile but a row's first. */
+.spotWrap:has(.spotSummary) {
   --rv-panel-w: round(down, clamp(20rem, 100cqi - 2 * var(--rv-nav) - 4rem, 40rem), 2px);
   grid-template-columns: var(--rv-nav) var(--rv-panel-w) var(--rv-nav);
 }
-.spot:has(.spotTilesGrid) { width: 100%; }
-.spotTilesGrid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  row-gap: 8px;
+.spot:has(.spotSummary) { width: 100%; }
+.spotSummary { container: summary / inline-size; gap: 8px; }
+.spotLead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 8px;
   width: 100%;
-  margin-inline: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rv-line);
 }
-.spotTilesGrid > .spotTile {
+.spotLeadValue { color: var(--rv-parchment); font-family: var(--rv-bold); font-size: 16px; text-shadow: var(--rv-drop); }
+.spotStats, .spotNames {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+/* A short row keeps the columns of a full one, centred. */
+.spotStats { width: calc(var(--n) * 25%); }
+.spotNames { width: 100%; padding-top: 8px; border-top: 1px solid var(--rv-line); }
+.spotStats > .spotTile, .spotNames > .spotTile {
   min-width: 0;
   margin-left: 0;
-  padding: 2px 12px;
+  padding: 2px 6px;
   border-left: 1px solid var(--rv-line);
 }
-.spotTilesGrid > .spotTile.rowStart { border-left-color: transparent; }
-.spotTilesGrid .summaryLabel, .spotTilesGrid .spotTileValue, .spotTilesGrid .summaryNote {
+.spotStats > .spotTile:first-child, .spotNames > .spotTile:first-child { border-left-color: transparent; }
+/* Four figures to a line: the value shrinks with the panel before a row would wrap. */
+.spotStats .spotTileValue { font-size: clamp(16px, 7.2cqi - 4px, 32px); white-space: nowrap; }
+.spotNames .spotTileValue { font-size: clamp(20px, 6.4cqi, 32px); white-space: normal; text-wrap: balance; }
+.spotStats .summaryLabel, .spotStats .spotTileValue, .spotNames .summaryLabel {
   max-width: 100%;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
 }
 /* Room for the drop shadow the clip would cut. */
-.spotTilesGrid .spotTileValue { padding-bottom: 2px; }
+.spotStats .spotTileValue { padding-bottom: 2px; }
+/* A phone: the figures two to a line, the names one. */
+@container summary (width < 340px) {
+  .spotStats { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+  .spotStats .spotTileValue { font-size: clamp(16px, 14cqi - 4px, 32px); }
+  .spotStats > .spotTile:nth-child(odd) { border-left-color: transparent; }
+  .spotStats > .spotTile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .spotNames { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .spotNames > .spotTile { border-left-color: transparent; }
+}
 .summaryLabel {
   color: var(--rv-gold);
   font-family: var(--rv-bold);
@@ -964,7 +986,7 @@ a { color: var(--rv-gold); }
 /* A phone: the stack takes the full width. */
 @container recap (max-width: 520px) {
   .info.infoDesk { --rv-pad-x: 8px; }
-  .spotWrap, .spotWrap:has(.spotTilesGrid) { --rv-panel-w: 1fr; column-gap: 6px; }
+  .spotWrap, .spotWrap:has(.spotSummary) { --rv-panel-w: 1fr; column-gap: 6px; }
   .spot { padding-inline: 10px; }
   .spotTiles { --rv-tile-pad: 0.5rem; }
   .spotTileValue { white-space: normal; text-wrap: balance; }

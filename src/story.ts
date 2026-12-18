@@ -178,67 +178,40 @@ function heatmap(v: Extract<View, { kind: 'heat' }>): HTMLElement {
 
 const tileEl = (it: Tile, cls = 'spotTile') =>
   h('div', cls, h('span', 'summaryLabel', it.label), h('span', 'spotTileValue', it.value), it.note ? h('span', 'summaryNote', it.note) : null);
-// The summary grid: 2 to 4 columns of at least 100px, 24px kept between two values.
-const TILE_COL_PX = 100;
-const TILE_GAP_PX = 24;
+/** The summary's lead figure (the recaps made): one compact line over the panel's figures. */
+const leadEl = (it: Tile) =>
+  h('div', 'spotLead', h('span', 'summaryLabel', it.label), h('span', 'spotLeadValue', it.value), it.note ? h('span', 'summaryNote', it.note) : null);
 
-/**
- * Places a tile grid's tiles: each takes the columns its widest line needs, rows are packed in order, as even as
- * they come (5 tiles: 3 and 2) and centred on half columns; the lead tile has a row of its own. Run once the grid
- * is in the page, and again when its width changes.
- */
-function layoutTiles(grid: HTMLElement): void {
-  const w = grid.clientWidth;
-  if (!w) return;
-  const tiles = [...grid.children] as HTMLElement[];
-  const lead = (t: HTMLElement) => t.classList.contains('spotTileLead');
-  const natural = tiles.map((t) => Math.max(...[...t.children].map((c) => c.scrollWidth)) + TILE_GAP_PX);
-  // Equal columns as wide as the widest short tile (one that fits half the panel); a longer one spans more.
-  const short = natural.filter((n, i) => !lead(tiles[i]!) && n <= w / 2);
-  const max = Math.max(2, Math.min(4, Math.floor(w / Math.max(TILE_COL_PX, ...short))));
-  const col = w / max;
-  const need = tiles.map((t, i) => (lead(t) ? max : Math.min(max, Math.max(1, Math.ceil(natural[i]! / col)))));
-  const units = need.reduce((a, b) => a + b, 0);
-  const cols = Math.min(max, Math.max(...need, Math.ceil(units / Math.ceil(units / max))));
-  const rows: number[][] = [];
-  let used = cols;
-  need.forEach((n, i) => {
-    if (used + n > cols || lead(tiles[i]!)) {
-      rows.push([]);
-      used = 0;
-    }
-    rows[rows.length - 1]!.push(i);
-    used += n;
-  });
-  grid.style.gridTemplateColumns = `repeat(${2 * cols}, minmax(0, 1fr))`;
-  rows.forEach((row, r) => {
-    const width = row.reduce((a, i) => a + need[i]!, 0);
-    let at = 1 + (cols - width);
-    row.forEach((i, k) => {
-      const t = tiles[i]!;
-      t.style.gridRow = String(r + 1);
-      t.style.gridColumn = `${at} / span ${2 * need[i]!}`;
-      t.classList.toggle('rowStart', k === 0);
-      at += 2 * need[i]!;
-    });
-  });
+/** The summary panel: the figures in rows of four equal columns, then the names in two. */
+function summaryEl(v: View & { kind: 'tiles' }, lead: Tile | null): HTMLElement {
+  const rows: Tile[][] = [];
+  for (let i = 0; i < v.items.length; i += 4) rows.push(v.items.slice(i, i + 4));
+  const names = v.names ?? [];
+  return h(
+    'div',
+    'spotIn spotSummary',
+    lead ? leadEl(lead) : null,
+    rows.map((r) => h('div', { class: 'spotStats', style: `--n:${r.length}` }, r.map((it) => tileEl(it)))),
+    names.length
+      ? h(
+          'div',
+          { class: 'spotNames', style: `--n:${names.length}` },
+          names.map((it) => {
+            const t = tileEl(it);
+            t.title = `${it.label}: ${it.value}`;
+            return t;
+          }),
+        )
+      : null,
+  );
 }
 
-/** The stat panel's content for one view; `lead` heads a grid on a row of its own. */
+/** The stat panel's content for one view; `lead` heads the summary on a line of its own. */
 function spotStep(v: View, run: boolean, lead: Tile | null = null): HTMLElement {
   const label = (t?: string) => (t ? h('span', 'spotLabel', t) : null);
   if (v.kind === 'tiles') {
-    return h(
-      'div',
-      'spotIn',
-      label(v.label),
-      h(
-        'div',
-        v.grid ? 'spotTiles spotTilesGrid' : 'spotTiles',
-        v.grid && lead ? tileEl(lead, 'spotTile spotTileLead') : null,
-        v.items.map((it) => tileEl(it)),
-      ),
-    );
+    if (v.grid) return summaryEl(v, lead);
+    return h('div', 'spotIn', label(v.label), h('div', 'spotTiles', v.items.map((it) => tileEl(it))));
   }
   if (v.kind === 'bars') return h('div', 'spotIn spotChart', label(v.label), monthBars(v));
   if (v.kind === 'heat') return h('div', 'spotIn spotChart', label(v.label), heatmap(v));
@@ -511,13 +484,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   };
   const viewStart = (c: Card, i: number) => viewTimes(c).slice(0, i).reduce((a, b) => a + b, 0);
 
-  const layoutGrid = () => {
-    const grid = spot.querySelector<HTMLElement>('.spotTilesGrid');
-    if (grid) layoutTiles(grid);
-  };
-  // Widths are measured in the pixel font: again once it is in.
-  void document.fonts?.ready.then(layoutGrid);
-
   function showView(i: number, enter: boolean): void {
     const c = card();
     const views = viewsOf(c);
@@ -525,7 +491,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     viewAt = i;
     hideTip();
     spot.replaceChildren(...(v ? [spotStep(v, true, summaryLead?.() ?? null)] : []), spotFill);
-    layoutGrid();
     if (enter) spot.classList.add('spotEnter');
     else spot.classList.remove('spotEnter');
     // The wash crossing the panel over this view's time.
@@ -866,7 +831,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
 
   // The stage under the stack on a narrow screen: the sim frames each scene in what is left above it.
   function sendInset(): void {
-    layoutGrid();
     // The stack ends one gap over the bar, whatever height the bar wraps to.
     info.style.setProperty('--rv-bar-h', `${bar.offsetHeight}px`);
     // The bar and the stack stand on the dock while it is up; a wide stage frames its scene above it.
@@ -1017,13 +981,12 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     refresh() {
       if (card().id !== 'summary') return;
       const t = summaryLead?.() ?? null;
-      const grid = spot.querySelector('.spotTilesGrid');
-      if (!t || !grid) return;
-      const el = tileEl(t, 'spotTile spotTileLead');
-      const old = grid.querySelector('.spotTileLead');
+      const panel = spot.querySelector('.spotSummary');
+      if (!t || !panel) return;
+      const el = leadEl(t);
+      const old = panel.querySelector('.spotLead');
       if (old) old.replaceWith(el);
-      else grid.prepend(el);
-      layoutTiles(grid as HTMLElement);
+      else panel.prepend(el);
     },
     release() {
       if (!waiting) return;
