@@ -1,0 +1,27 @@
+name: Design feedback
+description: Critique of how a card or screen looks, reads or feels.
+labels: [design]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Card or screen
+      description: Which card (The year, Top bosses, Summary...) or screen (the form, loading, the card dock).
+    validations:
+      required: true
+  - type: textarea
+    id: off
+    attributes:
+      label: What feels off
+      description: What reads badly, looks wrong or gets in the way, and what would be better.
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Browser and window size
+      placeholder: Chrome 131, 1920 x 1080 (or phone model)
+  - type: textarea
+    id: shot
+    attributes:
+      label: Screenshot

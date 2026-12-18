@@ -4,7 +4,7 @@
 // She attacks every 2 ticks, only from melee range, an even pick of melee (6967, landing on its tick, up to 27) and
 // magic (6970; no gfx on her). Players keep Protect from Magic up (every recorded cast under it splashed): a cast puts
 // the splash 1221 on the player 30 cycles on and does nothing, while her melee comes through. Her bodyguards fight
-// beside her (_scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
+// beside her (scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
 
 import { GWD_LOOP, guardsAt, int, swingTicks } from './_gwd.js';
 

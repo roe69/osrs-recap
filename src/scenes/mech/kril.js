@@ -5,7 +5,7 @@
 // 1225 from cycle 50 to 56, heights 0, slope 16, progress 155), landing 2 ticks on, 10-30 once it hits (157 on the
 // player at height 124 as the ball arrives) or the splash 85; the rest his swipe (6948), landing on its tick. Players camp Protect from
 // Melee, so a swipe is a 0 - except his prayer smash, 1 in 9 of his melee under that prayer, which comes through for
-// 35-49 and drains the prayer. His bodyguards fight beside him (_scenes.js BOSS_GUARDS); one or two may already be
+// 35-49 and drains the prayer. His bodyguards fight beside him (scenes.js BOSS_GUARDS); one or two may already be
 // down at this stage of the fight.
 
 import { GWD_LOOP, guardsAt, int, swingTicks } from './_gwd.js';

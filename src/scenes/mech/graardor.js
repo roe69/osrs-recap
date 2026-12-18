@@ -5,7 +5,7 @@
 // 30), whose shockwave 1202 leaves 31 cycles in and ends on 70 (heights 0, slope 16, progress 200), the hit 2 ticks on,
 // 15-35 once it lands (gfx 160 on the player at height 124) or the splash 85; the rest his punch (7018), landing on its
 // tick. Players camp Protect from Melee, so the punch is a 0 and the slam comes through. His bodyguards fight beside
-// him (_scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
+// him (scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
 
 import { GWD_LOOP, guardsAt, int, swingTicks } from './_gwd.js';
 

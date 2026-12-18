@@ -1,4 +1,4 @@
-// The Maggot King on the recap's boss cards: the month card's fight (maggotFight in _scenes.js; sim maggot-king/
+// The Maggot King on the recap's boss cards: the month card's fight (maggotFight in scenes.js; sim maggot-king/
 // data.ts, fight.ts, docs/bosses/maggot-king.md and its recording) played with the stage's own Maggot King in his
 // lair. A random stage of it each showing: he opens far off past the bones (ranged or magic spits, their bile on the
 // floor, prayed against) or near on them (head slams stepped out of and punished in a melee setup), and every screech

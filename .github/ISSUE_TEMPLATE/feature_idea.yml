@@ -1,0 +1,16 @@
+name: Feature idea
+description: A card, a stat or a scene you would like to see.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should the recap show or do?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Where the data comes from
+      description: Which tracker has it (Wise Old Man, CrystalMathLabs) and, if you know it, the API call. A recap can only show what a tracker recorded.

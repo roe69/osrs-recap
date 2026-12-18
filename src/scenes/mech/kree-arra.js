@@ -7,7 +7,7 @@
 // height 124. Players pray Protect from Missiles: the ranged one is a 0, the magic one comes through (up to 21). On
 // 237 of 537 recorded attacks she knocks the player back on the attack tick: "stunned" 80 on him and a push of a tile
 // away from her (here a scene tile, drawn as a short exact move), and he walks back. Her bodyguards fight about her
-// (_scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
+// (scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
 
 import { attackTicks } from '../dodge.js';
 import { GWD_LOOP, guardsAt, int } from './_gwd.js';

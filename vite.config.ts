@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 
 // The simulator's built page (one self-contained index.html), served in dev at /osrs-boss-simulator/ so the stage
 // frame is same-origin with the recap and both use one game cache store (IndexedDB is per origin). Point SIM_DIST at
-// a simulator `dist` folder; without one the recap runs and the stage toggle reports that no stage is there.
+// a simulator `dist` folder; without one the recap runs without the stage.
 const SIM_DIST = process.env.SIM_DIST ?? resolve(import.meta.dirname,'../osrs-boss-simulator/dist');
 
 function simPage(): Plugin {

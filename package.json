@@ -2,8 +2,16 @@
   "name": "osrs-recap",
   "version": "0.0.0",
   "private": true,
-  "description": "OSRS Recap: your year in Old School, from Wise Old Man or TempleOSRS, with the bosses on a 3D stage",
+  "description": "A year in review for Old School RuneScape players and groups from Wise Old Man or CrystalMathLabs, with the bosses on a 3D stage",
   "license": "MIT",
+  "homepage": "https://github.com/roe69/osrs-recap#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/roe69/osrs-recap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/roe69/osrs-recap/issues"
+  },
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

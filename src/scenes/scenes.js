@@ -3052,7 +3052,7 @@ const FIRE_FRAME_TALL = [
 	[-7, 0],
 	[3, 0],
 ];
-// Pace from the account builder's TRAIN-Firemaking recordings (725 logs): ticks from laying a log to stepping west
+// Pace from the recorded firemaking sessions (725 logs): ticks from laying a log to stepping west
 // (the fire shows a tick after the step), and from that step to laying the next log, [ticks, count]. A light of 3+
 // ticks plays seq 733 on the lay, again every 4 ticks; a quicker one plays none.
 const FIRE_LIGHT = [[0, 79], [1, 139], [2, 10], [3, 414], [4, 6], [5, 10], [7, 34], [9, 7], [11, 12]];
@@ -3180,7 +3180,7 @@ const fireLine = (o, r = seeded(1)) => {
 };
 // Mining (the walking round looked bad): Al Kharid's three-rock iron spot, one tile touching three
 // iron rocks (west, north, south; map x, y, loc, rotation from the cache map), so he never walks. Pace from the
-// account builder's TRAIN-Mining transcripts: the swing is sent again each attempt, 3-4 ticks apart, the rock
+// recorded mining sessions: the swing is sent again each attempt, 3-4 ticks apart, the rock
 // empties on the ore and iron grows back MINE_RESPAWN ticks later. Per rock 1-2 attempts (MINE_TRIES ticks each);
 // on the ore he stands (seq 808 ends the swing, which would loop on) and turns to the next rock, swinging the tick
 // after. The loop is the round of all three, so its wrap is his next swing at the first rock; a rock's respawn that
