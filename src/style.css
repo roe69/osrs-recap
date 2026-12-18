@@ -354,8 +354,9 @@ a { color: var(--rv-gold); }
 .hero.enter > * { animation: rvPart 480ms var(--rv-ease-out) both; }
 .hero.enter > :nth-child(2) { animation-delay: 120ms; }
 
-/* The stat panel between its two arrows: one width for every card and view (whole pixels), the arrows centred on
-   it, never pushed off the screen. */
+/* The stat panel between its two arrows: one width for every card and view (whole pixels). The arrows sit in the
+   side columns at a fixed height above the stack's bottom (the panel's bottom), so they never move between cards
+   or views and never cover the panel. */
 .spotWrap {
   --rv-nav: 28px;
   --rv-panel-w: clamp(20rem, 60cqi, 40rem);
@@ -366,11 +367,17 @@ a { color: var(--rv-gold); }
   align-items: center;
   justify-content: center;
   column-gap: 8px;
+  position: relative;
   width: 100%;
   min-height: 0;
+  /* The arrows' centre above the wrap's bottom: the centre of the shortest panel (one row). */
+  --rv-nav-y: 34px;
 }
-.spotWrap > .spot { min-width: 0; width: 100%; }
+.spotWrap > .spot { grid-column: 2; min-width: 0; width: 100%; }
 .spotNav {
+  position: absolute;
+  bottom: calc(var(--rv-nav-y) - var(--rv-nav) / 2);
+  left: 0;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -384,6 +391,8 @@ a { color: var(--rv-gold); }
   color: var(--rv-gold);
   cursor: pointer;
 }
+.spotNav:first-child { grid-column: 1; }
+.spotNav:last-child { grid-column: 3; }
 .spotNav svg, .actions svg { width: 12px; height: 12px; fill: currentColor; }
 .spotNav:disabled { opacity: 0.35; cursor: default; }
 .spotNav:focus-visible { outline: 2px solid var(--rv-gold); }
