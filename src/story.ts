@@ -656,7 +656,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
           target = null;
           stageRow(c, Math.max(0, rowAt));
         } else stageCard(c);
-      }, { up: true, label: 'Boss on stage' });
+      }, { up: true, label: 'Boss on stage', split: 1 });
       varyBox.append(dd.el);
       varyBox.hidden = false;
     } else if (c.id === 'summary' && rot && rot.set.rotate.length > 1) {
@@ -669,7 +669,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
           rot.acc = 0;
         }
         sendRotation();
-      }, { up: true, label: 'Scene on stage' });
+      }, { up: true, label: 'Scene on stage', split: 1 });
       varyBox.append(dd.el);
       varyBox.hidden = false;
     }
