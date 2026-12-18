@@ -408,13 +408,12 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const nextNav = h('button', { type: 'button', class: 'spotNav', 'aria-label': 'Next', onclick: () => step(1) }, ICON.next());
   const spotWrap = h('div', 'spotWrap', prevNav, spot, nextNav);
   const info = h('div', 'info infoDesk', hero, spotWrap);
-  const position = h('span', 'position', '');
   const timerText = h('span', 'timerText', '');
   const timerFill = h('span', 'timerFill');
   const playBtn = h('button', { type: 'button', class: 'timer', onclick: () => togglePlay() }, ICON.pause(), timerText, timerFill);
-  const cardPrev = h('button', { type: 'button', 'aria-label': 'Previous card', title: 'Previous card', onclick: () => go(at - 1) }, ICON.prev());
-  const cardNext = h('button', { type: 'button', 'aria-label': 'Next card', title: 'Next card', onclick: () => go(at + 1) }, ICON.next());
+  // Only while the story plays: it ends the first viewing and brings up the dock.
   const browseBtn = h('button', { type: 'button', 'aria-label': 'Browse all cards', title: 'Browse all cards', onclick: () => browse() }, ICON.grid());
+  const browseSep = h('span', { class: 'barSep', 'aria-hidden': 'true' });
   // The dock at the bottom, while browsing: the cards in groups, all one size (shrunk to fit), the current one marked
   // (and the only one in the tab order).
   const thumbs = cards.map((c, i) =>
@@ -437,15 +436,16 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const bar = h(
     'div',
     'deskBar',
-    h('div', { class: 'deskBarPart actions', role: 'group', 'aria-label': 'Cards' }, cardPrev, position, cardNext, browseBtn),
     varyBox,
-    // Replay (the timer while the story plays) and New recap: one box, a hairline between them.
+    // Replay (the timer while the story plays), New recap and Browse: one box, a hairline between them.
     h(
       'div',
       { class: 'deskBarPart actions runs', role: 'group', 'aria-label': 'Recap playback' },
       playBtn,
       h('span', { class: 'barSep', 'aria-hidden': 'true' }),
       h('button', { type: 'button', class: 'newRecap', 'aria-label': 'New recap', title: 'New recap', onclick: () => onNew() }, ICON.plus(), 'New recap'),
+      browseSep,
+      browseBtn,
     ),
     musicPart,
   );
@@ -670,9 +670,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     hero.classList.remove('enter');
     void hero.offsetWidth;
     hero.classList.add('enter');
-    position.textContent = `${at + 1} / ${cards.length}`;
-    cardPrev.disabled = at === 0;
-    cardNext.disabled = at === cards.length - 1;
     stageCard(c);
     buildVary(c);
     if (c.rows) rowAt = 0;
@@ -708,6 +705,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     dock.hidden = !browsing;
     story.hidden = browsing;
     browseBtn.hidden = browsing;
+    browseSep.hidden = browsing;
     scene.classList.toggle('browsing', browsing);
     paintTimer();
     if (browsing) requestAnimationFrame(() => thumbs[at]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));

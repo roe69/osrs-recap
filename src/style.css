@@ -734,7 +734,6 @@ a { color: var(--rv-gold); }
 .deskBarPart button:disabled { opacity: 0.35; cursor: default; }
 .deskBarPart button:enabled:hover, .deskBarPart button:focus-visible { background: rgba(201, 166, 107, 0.24); }
 .deskBarPart button:focus-visible { outline: 2px solid var(--rv-gold); }
-.position { min-width: 5ch; text-align: center; white-space: nowrap; }
 .actions .timer {
   position: relative;
   width: 6rem;
@@ -975,10 +974,9 @@ a { color: var(--rv-gold); }
   .deskBar { flex-wrap: nowrap; gap: 4px; }
   .deskBarPart { padding: 3px; }
   .deskBarPart button { gap: 4px; }
-  .position { min-width: 4ch; }
   .actions .timer { width: 4.75rem; }
   .runs .timer, .runs .newRecap { padding: 0 0.5rem; }
-  .vary .dd { min-width: 0; max-width: 9rem; }
+  .vary .dd { min-width: 0; max-width: 12rem; }
   .vary .dd-button { padding: 0 6px; }
   .deskBarPart.musicPart { padding-right: 6px; }
   .deskBar .musicSlider { width: 3rem; }
@@ -991,14 +989,13 @@ a { color: var(--rv-gold); }
   .spotTiles { --rv-tile-pad: 0.5rem; }
   .spotTileValue { white-space: normal; text-wrap: balance; }
 }
-/* Under 520px the bar puts its picker on a row of its own. */
+/* Under 520px the bar still one row: the picker gives way first (its value ends in an ellipsis). */
 @container recap (width < 520px) {
-  .deskBar { display: grid; grid-template-columns: auto auto auto; }
   /* The music keeps its mute button only (the volume is the phone's own), beside New recap. */
   .deskBar .musicSlider { display: none; }
   .deskBarPart.musicPart { padding-right: 4px; }
-  .deskBar > .vary { grid-row: 2; grid-column: 1 / -1; }
-  .vary .dd { min-width: 0; width: 100%; }
+  .deskBar > .vary { flex: 0 1 auto; min-width: 0; }
+  .vary .dd { max-width: 100%; }
 }
 
 @keyframes rvFade { from { opacity: 0; } to { opacity: 1; } }
