@@ -1,7 +1,7 @@
 // Wise Old Man (api.wiseoldman.net, v2): open to browser pages (CORS *), 20 requests a minute per visitor without an
 // API key. A player's recap: the year's gains in one call (skills, bosses, activities, EHP / EHB, rank), then only the
-// calls a card can use: the overall xp timeline when xp was gained, achievements and personal bests when anything was,
-// competitions and name changes. A group's: its members' overall / EHP / EHB gains (one call each), the newest page
+// calls a card can use: the overall xp timeline when xp was gained, achievements and personal bests when anything was;
+// competitions and name changes go out with the gains call. A group's: its members' overall / EHP / EHB gains (one call each), the newest page
 // of its achievements, joins and name changes, its competitions and the top of the latest few finished ones.
 import { ALIASES, BOSSES } from '../bosses';
 import { cached, cacheKey } from '../cache';
@@ -57,7 +57,7 @@ const gainedAny = (g: Obj | undefined, field: 'kills' | 'score') =>
 /**
  * The calls a player's recap makes after its gains, by what the gains show: no xp, no timeline (the daily, best and
  * xp cards need it); nothing gained at all, no achievements or personal bests (both come from gains). Competitions
- * and name changes are asked always. No profile call: the name comes from the name changes.
+ * and name changes are asked always (`{}` as gains gives just those). No profile call: the name comes from the name changes.
  */
 export function womPlayerCalls(name: string, year: number, gained: Obj): Partial<Record<keyof WomExtra, string>> {
   const player = `${API}/players/${encodeURIComponent(name)}`;
@@ -72,20 +72,43 @@ export function womPlayerCalls(name: string, year: number, gained: Obj): Partial
   };
 }
 
-async function loadWom(name: string, year: number, signal?: AbortSignal): Promise<{ value: YearData; whole: boolean }> {
-  let gained: Obj;
+/**
+ * Calls sent out beside a gate call (the one that says the player or group exists): they run on a child of the
+ * caller's signal and are aborted, their rejections dropped, when the gate fails.
+ */
+async function gated<G>(signal: AbortSignal | undefined, gate: () => Promise<G>, start: (sig: AbortSignal) => Promise<unknown>[]): Promise<G> {
+  const child = new AbortController();
+  if (signal?.aborted) child.abort();
+  else signal?.addEventListener('abort', () => child.abort(), { once: true });
+  for (const p of start(child.signal)) p.catch(() => {});
   try {
-    gained = (await getJson(`${API}/players/${encodeURIComponent(name)}/gained?${rangeOf(year)}`, signal)) as Obj;
+    return await gate();
   } catch (e) {
-    if (e instanceof TrackerError && e.kind === 'not-found') {
-      throw new TrackerError('not-found', `Wise Old Man is not tracking "${name}".`);
-    }
+    child.abort();
     throw e;
   }
-  const calls = womPlayerCalls(name, year, gained);
+}
+
+async function loadWom(name: string, year: number, signal?: AbortSignal): Promise<{ value: YearData; whole: boolean }> {
+  // Competitions and name changes are asked whatever the gains show: they go out with the gains call.
   const s = softCalls();
+  const always = womPlayerCalls(name, year, {});
+  const started: Partial<Record<keyof WomExtra, Promise<Obj[]>>> = {};
+  const gained = await gated(
+    signal,
+    async () => {
+      try {
+        return (await getJson(`${API}/players/${encodeURIComponent(name)}/gained?${rangeOf(year)}`, signal)) as Obj;
+      } catch (e) {
+        if (e instanceof TrackerError && e.kind === 'not-found') throw new TrackerError('not-found', `Wise Old Man is not tracking "${name}".`);
+        throw e;
+      }
+    },
+    (sig) => (Object.keys(always) as (keyof WomExtra)[]).map((k) => (started[k] = s.list(getJson(always[k]!, sig)))),
+  );
+  const calls = womPlayerCalls(name, year, gained);
   const keys = Object.keys(calls) as (keyof WomExtra)[];
-  const answers = await Promise.all(keys.map((k) => s.list(getJson(calls[k]!, signal))));
+  const answers = await Promise.all(keys.map((k) => started[k] ?? s.list(getJson(calls[k]!, signal))));
   const extra: WomExtra = {};
   keys.forEach((k, i) => ((extra as Record<string, Obj[]>)[k] = answers[i]!));
   return { value: parseWom(name, year, gained, extra), whole: s.whole() };
@@ -201,7 +224,7 @@ export function parseGroupHits(raw: unknown, query: string): WomGroupHit[] {
     .sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q) || b.members - a.members);
 }
 
-/** The group calls, all at once after the first (overall gains, which also says whether the group exists). */
+/** The group calls, all at once (the overall gains also says whether the group exists; without it the rest are dropped). */
 export function womGroupCalls(id: number, year: number) {
   const base = `${API}/groups/${id}`;
   const range = rangeOf(year);
@@ -240,17 +263,22 @@ export interface WomGroupRaw {
 
 async function loadWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal): Promise<{ value: GroupYear; whole: boolean }> {
   const calls = womGroupCalls(id, year);
-  let xp: Obj[];
-  try {
-    xp = (await getJson(calls.xp, signal)) as Obj[];
-  } catch (e) {
-    if (e instanceof TrackerError && e.kind === 'not-found') throw new TrackerError('not-found', `Wise Old Man has no group ${id}.`);
-    throw e;
-  }
+  // None of the others needs the overall gains: they go out with it.
   const s = softCalls();
-  const [ehp, ehb, achievements, competitions, names, activity] = await Promise.all(
-    [calls.ehp, calls.ehb, calls.achievements, calls.competitions, calls.names, calls.activity].map((u) => s.list(getJson(u, signal))),
+  let rest: Promise<Obj[]>[] = [];
+  const xp = await gated(
+    signal,
+    async () => {
+      try {
+        return (await getJson(calls.xp, signal)) as Obj[];
+      } catch (e) {
+        if (e instanceof TrackerError && e.kind === 'not-found') throw new TrackerError('not-found', `Wise Old Man has no group ${id}.`);
+        throw e;
+      }
+    },
+    (sig) => (rest = [calls.ehp, calls.ehb, calls.achievements, calls.competitions, calls.names, calls.activity].map((u) => s.list(getJson(u, sig)))),
   );
+  const [ehp, ehb, achievements, competitions, names, activity] = await Promise.all(rest);
   const ids = winnersToAsk(competitions!, year);
   const name = known ?? competitions!.find((c) => c.groupId === id && c.group?.name)?.group?.name;
   const [tables, details] = await Promise.all([

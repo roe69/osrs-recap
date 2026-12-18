@@ -298,6 +298,21 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
   load.back.addEventListener('click', backToForm);
   teardown = () => ctl.abort();
 
+  // The stage comes whenever this browser can draw it, and its frame boots while the tracker is asked; without
+  // WebGL2, an empty ring, or a stage that fails or stalls, the recap simply runs without it.
+  let story: Story | null = null;
+  let begin: ((keep: boolean) => void) | null = null;
+  if (canDrawStage()) {
+    const own: Stage = new Stage(page, {
+      onProgress: (p) => load.progress(p),
+      onReady: () => begin?.(true),
+      // Failed before the ring was sent: dropped now, the recap goes on without it.
+      onFail: () => (begin ? begin(false) : stage === own && dropStage()),
+      onBusy: (on) => story?.setBusy(on),
+    });
+    stage = own;
+  }
+
   let recap: Recap;
   let onNew: () => void;
   try {
@@ -324,15 +339,12 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
   }
   if (ctl.signal.aborted) return;
 
-  // The stage comes whenever this browser can draw it; without WebGL2, or a stage that fails or stalls, the recap
-  // simply runs without it.
-  const withStage = canDrawStage() && recap.ring.length > 0;
-  let story: Story | null = null;
-  if (withStage) {
+  if (stage && !recap.ring.length) dropStage();
+  if (stage) {
     load.say(target.kind === 'player' ? 'Loading the bosses...' : 'Loading the stage...');
     const first = recap.cards.find((c) => !c.empty)?.rows?.[0]?.slot ?? recap.cards.find((c) => !c.empty)?.boss ?? recap.ring[0] ?? null;
     let begun = false;
-    const begin = (keep: boolean) => {
+    begin = (keep: boolean) => {
       if (begun) return;
       begun = true;
       if (!keep) {
@@ -343,12 +355,7 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
       page.classList.add('live');
       load.hide();
     };
-    stage = new Stage(page, recap.ring, first, {
-      onProgress: (p) => load.progress(p),
-      onReady: () => begin(true),
-      onFail: () => begin(false),
-      onBusy: (on) => story?.setBusy(on),
-    });
+    stage.setRing(recap.ring, first);
     story = playStory({ host: page, recap, stage, waiting: true, onNew, music: music?.control, seenKey });
   } else {
     story = playStory({ host: page, recap, stage: null, waiting: false, onNew, music: music?.control, seenKey });

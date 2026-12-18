@@ -67,7 +67,8 @@ export class Stage {
   private heard = false;
   private idle = 0;
   private readonly runs = new Map<string, number>();
-  private readonly poll: number;
+  private poll = 0;
+  private ring: { bosses: string[]; front: string | null } | null = null;
   private readonly onMessage = (e: MessageEvent) => this.heardMessage(e);
   private readonly onVisible = () => this.post({ type: 'sim:hold', on: document.hidden });
   private readonly onClick = (e: MouseEvent) => this.forwardClick(e);
@@ -81,8 +82,6 @@ export class Stage {
 
   constructor(
     host: HTMLElement,
-    ring: string[],
-    front: string | null,
     private readonly events: StageEvents = {},
   ) {
     this.root = document.createElement('div');
@@ -93,8 +92,9 @@ export class Stage {
     f.title = 'Boss stage';
     f.tabIndex = -1;
     // fit=front: each boss framed on its own; arena=1: a boss stands in its own fight's arena; preload=1: ready waits
-    // for the opening scene.
-    const q = `embed=stage&fit=front&preload=1&solo=1&arena=1&bosses=${ring.join(',')}&front=${front ?? ring[0] ?? ''}`;
+    // for the opening scene; wait=1: the sim boots and warms its cache, then waits for the ring (sim:ring, setRing),
+    // so the frame loads while the tracker is asked.
+    const q = 'embed=stage&fit=front&preload=1&solo=1&arena=1&wait=1';
     f.src = `${SIM_URL}?${q}`;
     this.root.append(f);
     host.append(this.root);
@@ -105,6 +105,14 @@ export class Stage {
     document.addEventListener('contextmenu', this.onContext);
     window.addEventListener('pointerdown', this.onPress, { capture: true, passive: true });
     document.addEventListener('visibilitychange', this.onVisible);
+  }
+
+  /** The bosses to stand on the ring and the one in front; the stall clock starts here (the wait is not a stall). */
+  setRing(bosses: string[], front: string | null): void {
+    if (this.ring) return;
+    this.ring = { bosses, front: front ?? bosses[0] ?? null };
+    this.post({ type: 'sim:ring', ...this.ring });
+    this.flush();
     this.poll = window.setInterval(() => this.stallCheck(), POLL_MS);
   }
 
@@ -210,10 +218,13 @@ export class Stage {
       case 'sim:hello':
         this.linked = true;
         this.sent = null;
+        if (this.ring) this.post({ type: 'sim:ring', ...this.ring });
         this.flush();
         break;
       case 'sim:progress': {
         this.heard = true;
+        // The bar shows the ring's load only, not the warm-up before it.
+        if (!this.ring) break;
         const loaded = m.loaded ?? 0;
         const total = m.total ?? 0;
         if (total > 0) {
@@ -279,7 +290,7 @@ export class Stage {
   // The state in the page's order: into an empty card, empty on first, then the scene and the select (moved while
   // nothing is drawn); out of one, the select and the scene, then empty off. Only what changed is posted.
   private flush(): void {
-    if (!this.linked || !this.want) return;
+    if (!this.linked || !this.want || !this.ring) return;
     const w = this.want;
     const prev = this.sent;
     const key = w.scene ? JSON.stringify(w.scene) : '';
