@@ -680,8 +680,19 @@ a { color: var(--rv-gold); }
 .story[hidden], .dock[hidden], .deskBarPart[hidden], .deskBarPart button[hidden], .tip[hidden] { display: none; }
 
 /* The dock while browsing (after the first viewing): the cards under their group headings along the bottom, every
-   card the same square. Too wide for the window it scrolls sideways, centred while it fits. */
+   card the same size. --rv-n cards in --rv-g groups (set by the story): the gaps between groups shrink first, then
+   the cards, down to --rv-card-min (the longest one-word label, Competitions, still whole at 12px); only then
+   does it scroll sideways. Centred while it fits. */
 .dock {
+  --rv-dock-px: min(var(--rv-pad), max(8px, 2.5cqi));
+  --rv-card-max: clamp(84px, 13vh, 88px);
+  --rv-card-min: 62px;
+  --rv-thumb-gap: 8px;
+  --rv-avail: calc(100cqi - 2 * var(--rv-dock-px) - (var(--rv-n) - var(--rv-g)) * var(--rv-thumb-gap));
+  --rv-group-gap: clamp(8px, (var(--rv-avail) - var(--rv-n) * var(--rv-card-max)) / max(var(--rv-g) - 1, 1), clamp(16px, 3cqi, 40px));
+  --rv-card: clamp(var(--rv-card-min), (var(--rv-avail) - (var(--rv-g) - 1) * var(--rv-group-gap)) / var(--rv-n), var(--rv-card-max));
+  /* 12px at the floor, 16px at full size, whole pixels (the pixel font). */
+  --rv-card-font: round(down, clamp(12px, 12px + (var(--rv-card) - var(--rv-card-min)) / 6, 16px), 1px);
   position: absolute;
   left: 0;
   right: 0;
@@ -690,8 +701,8 @@ a { color: var(--rv-gold); }
   display: flex;
   justify-content: safe center;
   align-items: flex-start;
-  gap: 4px clamp(16px, 3cqi, 40px);
-  padding: clamp(8px, 1.4vh, 16px) var(--rv-pad);
+  gap: 4px var(--rv-group-gap);
+  padding: clamp(8px, 1.4vh, 16px) var(--rv-dock-px);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
@@ -700,25 +711,30 @@ a { color: var(--rv-gold); }
   background: var(--rv-panel);
 }
 .group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Never wider than its cards (zero width of its own, the group's full width): smaller with them, cut short last. */
 .groupLabel {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
   color: var(--rv-grey);
-  font-size: 16px;
+  font-size: var(--rv-card-font);
   line-height: 1;
-  letter-spacing: 2px;
+  letter-spacing: clamp(0px, (var(--rv-card) - var(--rv-card-min)) / 12, 2px);
   text-transform: uppercase;
   white-space: nowrap;
+  text-overflow: ellipsis;
   text-shadow: var(--rv-drop);
 }
-.thumbs { display: flex; gap: 8px; }
+.thumbs { display: flex; gap: var(--rv-thumb-gap); }
 .thumb {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: clamp(84px, 13vh, 88px);
-  height: clamp(58px, 10vh, 64px);
-  padding: 4px 3px;
+  width: var(--rv-card);
+  height: clamp(44px, var(--rv-card) * 0.73, clamp(58px, 10vh, 64px));
+  padding: 4px 2px;
   overflow: hidden;
   border: 1px solid var(--rv-line);
   border-radius: 6px;
@@ -726,7 +742,8 @@ a { color: var(--rv-gold); }
   color: var(--rv-grey);
   cursor: pointer;
 }
-/* Two balanced lines inside the fixed square; the clamp is a backstop (the card's title is its tooltip). */
+/* Two balanced lines inside the card, broken between words only; the clamp is a backstop (the card's title is its
+   tooltip). */
 .thumbLabel {
   display: -webkit-box;
   max-width: 100%;
@@ -734,11 +751,12 @@ a { color: var(--rv-gold); }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--rv-gold);
-  font-size: 16px;
+  font-size: var(--rv-card-font);
   line-height: 1;
   text-align: center;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: keep-all;
   text-shadow: var(--rv-drop);
 }
 .thumb:focus-visible { outline: 2px solid var(--rv-gold); outline-offset: -4px; }
@@ -850,13 +868,29 @@ a { color: var(--rv-gold); }
   .month:nth-child(odd) .monthValue { align-self: start; }
   .month:nth-child(even) .monthValue { align-self: end; }
 }
-/* A phone: the stack takes the full width, the bar puts its picker on a row of its own. */
+/* A narrow window: the bar stays one row - tighter parts, the picker as wide as its text, a shorter volume. */
+@container recap (max-width: 640px) {
+  .deskBar { flex-wrap: nowrap; gap: 4px; }
+  .deskBarPart { padding: 3px; }
+  .deskBarPart button { gap: 4px; }
+  .position { min-width: 4ch; }
+  .actions .timer { width: 4.75rem; }
+  .deskBarPart .barText { padding: 0 0.5rem; }
+  .vary .dd { min-width: 0; max-width: 9rem; }
+  .vary .dd-button { padding: 0 6px; }
+  .deskBarPart.musicPart { padding-right: 6px; }
+  .deskBar .musicSlider { width: 3rem; }
+}
+/* A phone: the stack takes the full width. */
 @container recap (max-width: 520px) {
   .info.infoDesk { --rv-pad-x: 8px; }
   .spotWrap { --rv-panel-w: 1fr; column-gap: 6px; }
   .spot { padding-inline: 10px; }
   .spotTiles { --rv-tile-pad: 0.5rem; }
   .spotTileValue { white-space: normal; text-wrap: balance; }
+}
+/* Under 520px the bar puts its picker on a row of its own. */
+@container recap (width < 520px) {
   .deskBar { display: grid; grid-template-columns: auto auto auto; }
   /* The music keeps its mute button only (the volume is the phone's own), beside New recap. */
   .deskBar .musicSlider { display: none; }

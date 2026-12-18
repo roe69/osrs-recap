@@ -364,7 +364,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const cardPrev = h('button', { type: 'button', 'aria-label': 'Previous card', title: 'Previous card', onclick: () => go(at - 1) }, ICON.prev());
   const cardNext = h('button', { type: 'button', 'aria-label': 'Next card', title: 'Next card', onclick: () => go(at + 1) }, ICON.next());
   const browseBtn = h('button', { type: 'button', 'aria-label': 'Browse all cards', title: 'Browse all cards', onclick: () => browse() }, ICON.grid());
-  // The dock at the bottom, while browsing: the cards in groups, one fixed square a card, the current one marked
+  // The dock at the bottom, while browsing: the cards in groups, all one size (shrunk to fit), the current one marked
   // (and the only one in the tab order).
   const thumbs = cards.map((c, i) =>
     h(
@@ -373,10 +373,11 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
       h('span', 'thumbLabel', thumbOf(c)),
     ),
   );
+  const groups = dockGroups(cards);
   const dock = h(
     'nav',
-    { class: 'dock', 'aria-label': 'Recap cards', hidden: true },
-    dockGroups(cards).map((g) => h('div', 'group', h('div', 'groupLabel', g.label), h('div', 'thumbs', g.items.map((i) => thumbs[i]!)))),
+    { class: 'dock', 'aria-label': 'Recap cards', hidden: true, style: `--rv-n: ${cards.length}; --rv-g: ${groups.length}` },
+    groups.map((g) => h('div', 'group', h('div', 'groupLabel', g.label), h('div', 'thumbs', g.items.map((i) => thumbs[i]!)))),
   );
   const musicPart = h('div', { class: 'deskBarPart musicPart', hidden: true });
   // The card's picker: which boss is fought on a fight card, which scene holds the final card (or Shuffle).
