@@ -9,7 +9,7 @@ import {
   dailyGains, gain, keyOf, levelFor, monthlyGains, SKILLS, yearBounds, type GroupCompetition, type GroupGain,
   type GroupYear, type SkillGain, type YearData,
 } from '../model';
-import { bossesOf, coversYear, getJson, num, TrackerError } from './common';
+import { bossesOf, coversYear, getJson, num, tally, TrackerError, type OnProgress } from './common';
 
 const API = 'https://api.wiseoldman.net/v2';
 
@@ -89,33 +89,36 @@ async function gated<G>(signal: AbortSignal | undefined, gate: () => Promise<G>,
   }
 }
 
-async function loadWom(name: string, year: number, signal?: AbortSignal): Promise<{ value: YearData; whole: boolean }> {
+async function loadWom(name: string, year: number, signal?: AbortSignal, onProgress?: OnProgress): Promise<{ value: YearData; whole: boolean }> {
   // Competitions and name changes are asked whatever the gains show: they go out with the gains call.
   const s = softCalls();
   const always = womPlayerCalls(name, year, {});
   const started: Partial<Record<keyof WomExtra, Promise<Obj[]>>> = {};
+  const t = tally(onProgress);
+  t.expect(1 + Object.keys(always).length, "Reading the year's gains");
   const gained = await gated(
     signal,
     async () => {
       try {
-        return (await getJson(`${API}/players/${encodeURIComponent(name)}/gained?${rangeOf(year)}`, signal)) as Obj;
+        return (await t.get(`${API}/players/${encodeURIComponent(name)}/gained?${rangeOf(year)}`, signal)) as Obj;
       } catch (e) {
         if (e instanceof TrackerError && e.kind === 'not-found') throw new TrackerError('not-found', `Wise Old Man is not tracking "${name}".`);
         throw e;
       }
     },
-    (sig) => (Object.keys(always) as (keyof WomExtra)[]).map((k) => (started[k] = s.list(getJson(always[k]!, sig)))),
+    (sig) => (Object.keys(always) as (keyof WomExtra)[]).map((k) => (started[k] = s.list(t.get(always[k]!, sig)))),
   );
   const calls = womPlayerCalls(name, year, gained);
   const keys = Object.keys(calls) as (keyof WomExtra)[];
-  const answers = await Promise.all(keys.map((k) => started[k] ?? s.list(getJson(calls[k]!, signal))));
+  t.expect(keys.filter((k) => !started[k]).length, 'Reading achievements and records');
+  const answers = await Promise.all(keys.map((k) => started[k] ?? s.list(t.get(calls[k]!, signal))));
   const extra: WomExtra = {};
   keys.forEach((k, i) => ((extra as Record<string, Obj[]>)[k] = answers[i]!));
   return { value: parseWom(name, year, gained, extra), whole: s.whole() };
 }
 
-export function fetchWom(name: string, year: number, signal?: AbortSignal): Promise<YearData> {
-  return cached(cacheKey('player', 'wom', name, year), () => loadWom(name, year, signal));
+export function fetchWom(name: string, year: number, signal?: AbortSignal, onProgress?: OnProgress): Promise<YearData> {
+  return cached(cacheKey('player', 'wom', name, year), () => loadWom(name, year, signal, onProgress));
 }
 
 const inYear = (d: Date, year: number) => !Number.isNaN(d.getTime()) && d.getUTCFullYear() === year;
@@ -261,30 +264,36 @@ export interface WomGroupRaw {
   details?: Obj;
 }
 
-async function loadWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal): Promise<{ value: GroupYear; whole: boolean }> {
+async function loadWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal, onProgress?: OnProgress): Promise<{ value: GroupYear; whole: boolean }> {
   const calls = womGroupCalls(id, year);
   // None of the others needs the overall gains: they go out with it.
   const s = softCalls();
+  const t = tally(onProgress);
+  const others = [calls.ehp, calls.ehb, calls.achievements, calls.competitions, calls.names, calls.activity];
+  t.expect(1 + others.length, "Reading the members' gains");
   let rest: Promise<Obj[]>[] = [];
   const xp = await gated(
     signal,
     async () => {
       try {
-        return (await getJson(calls.xp, signal)) as Obj[];
+        return (await t.get(calls.xp, signal)) as Obj[];
       } catch (e) {
         if (e instanceof TrackerError && e.kind === 'not-found') throw new TrackerError('not-found', `Wise Old Man has no group ${id}.`);
         throw e;
       }
     },
-    (sig) => (rest = [calls.ehp, calls.ehb, calls.achievements, calls.competitions, calls.names, calls.activity].map((u) => s.list(getJson(u, sig)))),
+    (sig) => (rest = others.map((u) => s.list(t.get(u, sig)))),
   );
   const [ehp, ehb, achievements, competitions, names, activity] = await Promise.all(rest);
   const ids = winnersToAsk(competitions!, year);
   const name = known ?? competitions!.find((c) => c.groupId === id && c.group?.name)?.group?.name;
+  let read = 0;
+  if (ids.length) t.expect(ids.length + (name ? 0 : 1), () => `Reading competitions ${Math.min(read + 1, ids.length)} of ${ids.length}`);
+  else if (!name) t.expect(1, "Reading the group's details");
   const [tables, details] = await Promise.all([
-    Promise.all(ids.map((cid) => s.soft<Obj | null>(getJson(`${API}/competitions/${cid}`, signal), null))),
+    Promise.all(ids.map((cid) => s.soft<Obj | null>(t.get(`${API}/competitions/${cid}`, signal, () => read++), null))),
     // The group's name when nothing else gave it (an id typed in, no competitions): the one heavy call.
-    name ? Promise.resolve(undefined) : s.soft<Obj | undefined>(getJson(`${API}/groups/${id}`, signal), undefined),
+    name ? Promise.resolve(undefined) : s.soft<Obj | undefined>(t.get(`${API}/groups/${id}`, signal), undefined),
   ]);
   const byId: Record<number, Obj> = {};
   ids.forEach((cid, i) => tables[i] && (byId[cid] = tables[i]!));
@@ -292,8 +301,8 @@ async function loadWomGroup(id: number, year: number, known: string | null, sign
   return { value: parseWomGroup(id, name ?? details?.name ?? `Group ${id}`, year, raw), whole: s.whole() };
 }
 
-export function fetchWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal): Promise<GroupYear> {
-  return cached(cacheKey('group', 'wom', id, year), () => loadWomGroup(id, year, known, signal));
+export function fetchWomGroup(id: number, year: number, known: string | null, signal?: AbortSignal, onProgress?: OnProgress): Promise<GroupYear> {
+  return cached(cacheKey('group', 'wom', id, year), () => loadWomGroup(id, year, known, signal, onProgress));
 }
 
 function groupGain(rows: Obj[] | undefined): GroupGain | null {

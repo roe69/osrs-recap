@@ -44,14 +44,24 @@ export function retryAfterMs(headers: Headers, now = Date.now()): number {
 
 const busy = () => new TrackerError('busy', 'The tracker is busy (too many requests). Try again in a minute.');
 
-/** GET a JSON document; network and CORS refusals both surface as a TypeError from fetch. */
-export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+/**
+ * GET a JSON document; network and CORS refusals both surface as a TypeError from fetch. `onWait` hears each
+ * rate-limit wait (ms) before it starts and 0 once it is over.
+ */
+export async function getJson(url: string, signal?: AbortSignal, onWait?: (ms: number) => void): Promise<unknown> {
   const host = new URL(url, globalThis.location?.href ?? 'http://localhost/').host;
   let res: Response;
   for (let attempt = 0; ; attempt++) {
     const cool = (coolUntil.get(host) ?? 0) - Date.now();
     if (cool > MAX_WAIT_MS) throw busy();
-    if (cool > 0) await wait(cool, signal);
+    if (cool > 0) {
+      onWait?.(cool);
+      try {
+        await wait(cool, signal);
+      } finally {
+        onWait?.(0);
+      }
+    }
     try {
       res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
     } catch (e) {
@@ -73,6 +83,44 @@ export async function getJson(url: string, signal?: AbortSignal): Promise<unknow
   } catch {
     throw new TrackerError('other', 'The tracker sent something that is not JSON.');
   }
+}
+
+/** A load so far: calls settled of calls known (the total only grows), what it is on, and a rate-limit wait (ms). */
+export interface LoadProgress {
+  done: number;
+  total: number;
+  note: string;
+  waitMs: number;
+}
+export type OnProgress = (p: LoadProgress) => void;
+
+/** Counts a load's calls for `on` (without one it only asks). */
+export function tally(on?: OnProgress) {
+  let done = 0;
+  let total = 0;
+  let waitMs = 0;
+  let note: () => string = () => '';
+  const send = () => on?.({ done, total, note: note(), waitMs });
+  const onWait = (ms: number) => {
+    waitMs = ms;
+    send();
+  };
+  return {
+    /** `n` more calls are about to go out; `what`, when given, is what the load is on from now. */
+    expect(n: number, what?: string | (() => string)) {
+      total += n;
+      if (what !== undefined) note = typeof what === 'string' ? () => what : what;
+      send();
+    },
+    /** getJson, counted once it settles (`then` runs first, e.g. to move the note on). */
+    get(url: string, signal?: AbortSignal, then?: () => void): Promise<unknown> {
+      return getJson(url, signal, onWait).finally(() => {
+        done++;
+        then?.();
+        send();
+      });
+    },
+  };
 }
 
 /** Boss keys of competition metrics (one list per competition), most competitions first. */

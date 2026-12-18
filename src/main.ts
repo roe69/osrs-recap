@@ -4,7 +4,7 @@ import type { GroupYear, SourceId, YearData } from './model';
 import { buildRecap, type Recap } from './cards';
 import { buildGroupRecap } from './groupCards';
 import { playStory, type Story } from './story';
-import { TrackerError } from './sources/common';
+import { TrackerError, type LoadProgress, type OnProgress } from './sources/common';
 import { dropdown } from './dropdown';
 import { cmlProfileUrl, fetchCml } from './sources/cml';
 import { fetchWom, fetchWomGroup, searchWomGroups, womGroupUrl, womProfileUrl, type WomGroupHit } from './sources/wom';
@@ -16,11 +16,11 @@ interface Source {
   id: SourceId;
   name: string;
   site: string;
-  fetch(name: string, year: number, signal?: AbortSignal): Promise<YearData>;
+  fetch(name: string, year: number, signal?: AbortSignal, onProgress?: OnProgress): Promise<YearData>;
   profile(name: string): string;
   /** Trackers with groups: a group's year by id (`known` = its name where the page has it already). */
   group?: {
-    fetch(id: number, year: number, known: string | null, signal?: AbortSignal): Promise<GroupYear>;
+    fetch(id: number, year: number, known: string | null, signal?: AbortSignal, onProgress?: OnProgress): Promise<GroupYear>;
     page(id: number): string;
     /** Finds groups by name (else they are entered by id). */
     search?(query: string, signal?: AbortSignal): Promise<WomGroupHit[]>;
@@ -247,12 +247,36 @@ function loader(first: string) {
   const fill = h('span', 'loadFill');
   const barEl = h('span', { class: 'loadBar', 'aria-hidden': 'true', style: 'visibility:hidden' }, fill);
   const detail = h('span', { class: 'loadDetail', style: 'visibility:hidden' }, 'Game cache from OpenRS2: connecting...');
+  // The tracker's calls, in the same bar and line as the cache; shown only while a load asks the tracker (not cached).
+  const askFill = h('span', 'loadFill');
+  const askBar = h('span', { class: 'loadBar', 'aria-hidden': 'true', style: 'display:none' }, askFill);
+  const askDetail = h('span', { class: 'loadDetail', style: 'display:none' });
+  let ask: LoadProgress | null = null;
+  let waitUntil = 0;
+  let waitTimer = 0;
+  const showAsk = () => {
+    if (!ask) return;
+    const left = Math.ceil((waitUntil - Date.now()) / 1000);
+    const calls = `${ask.done} of ${ask.total} calls`;
+    askDetail.textContent = left > 0 ? `Tracker is busy, waiting ${left} s (${calls})` : `${ask.note} (${calls})`;
+  };
   const back = h('button', { type: 'button', class: 'linkBtn' }, 'Back');
-  const el = h('div', 'loader', h('span', 'spinner'), text, barEl, detail, h('div', 'loaderLinks', back));
+  const el = h('div', 'loader', h('span', 'spinner'), text, askBar, askDetail, barEl, detail, h('div', 'loaderLinks', back));
   return {
     el,
     back,
     say: (t: string) => (text.textContent = t),
+    /** The tracker's progress; null once its answer is in. */
+    asking(p: LoadProgress | null) {
+      ask = p;
+      askBar.style.display = askDetail.style.display = p ? '' : 'none';
+      window.clearInterval(waitTimer);
+      if (!p) return;
+      askFill.style.transform = `scaleX(${p.total ? p.done / p.total : 0})`;
+      waitUntil = p.waitMs > 0 ? Date.now() + p.waitMs : 0;
+      if (waitUntil) waitTimer = window.setInterval(showAsk, 1000);
+      showAsk();
+    },
     progress(p: { share: number; loaded: number; total: number }) {
       barEl.style.visibility = 'visible';
       detail.style.visibility = 'visible';
@@ -315,14 +339,16 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
 
   let recap: Recap;
   let onNew: () => void;
+  let answered = false;
+  const onProgress: OnProgress = (p) => !answered && load.asking(p);
   try {
     if (target.kind === 'player') {
-      const data = await source.fetch(target.name, year, ctl.signal);
+      const data = await source.fetch(target.name, year, ctl.signal, onProgress);
       recap = buildRecap(data, source.name, SEED);
       onNew = () => showForm({ kind: 'player', name: data.name, source: data.source, year: data.year });
     } else {
       if (!source.group) throw new TrackerError('other', `${source.name} has no groups.`);
-      const g = await source.group.fetch(target.id, year, target.name, ctl.signal);
+      const g = await source.group.fetch(target.id, year, target.name, ctl.signal, onProgress);
       recap = buildGroupRecap(g, source.name, SEED);
       onNew = () => showForm({ kind: 'group', group: target.name ?? g.name, source: g.source, year: g.year });
     }
@@ -336,6 +362,9 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
     const prefill: Prefill = { source: sourceId, year, error: h('span', null, msg, extra) };
     showForm(target.kind === 'player' ? { ...prefill, kind: 'player', name: typed } : { ...prefill, kind: 'group', group: typed });
     return;
+  } finally {
+    answered = true;
+    load.asking(null);
   }
   if (ctl.signal.aborted) return;
 
