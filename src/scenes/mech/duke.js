@@ -16,9 +16,8 @@
 // Players pray melee all fight and stand on a pillar tile, stepping in to swing (melee) and out before each slam,
 // across to the other pillar for the gaze and the gas, so he never casts magic.
 //
-// The stage is drawn at twice the world's size beside him (stage scale 2): a scene tile is two world tiles, so the
-// spike tiles (x 3036-3042) are scene x -1..1 on row 0, the pillar tiles (3034-3035, 3043-3044) x -2 and 2, and each
-// vent is the scene tiles its 3 x 3 covers (x -2..-1, 0 or 1..2 by rows 0-1, 2-3, 4-5), its graphics on one of them.
+// Scene tiles are world tiles (x = map x - 3039, y = 6451 - map y): the spike tiles (x 3036-3042) are x -3..3 on row
+// 0, the pillar tiles (3034-3035, 3043-3044) x -5, -4, 4 and 5, and each vent is its 3 x 3 about its centre tile.
 // Not shown: the poison preparation before he wakes (a ring boss cannot be drawn asleep and change form).
 
 import { attackTicks, dodgePath } from '../dodge.js';
@@ -48,20 +47,20 @@ const STAGES = [
 	{ share: 0.38, every: 4, spits: 2, enraged: false },
 	{ share: 0.15, every: 3, spits: 2, enraged: true },
 ];
-// The nine vents: world centre (x from his middle, y toward the viewer from the front row) and the scene tiles under it.
+// The nine vents: centre tile (x from his middle, y toward the viewer from the front row) and the 3 x 3 under it.
 const VENTS = [1, 5, 9].flatMap(wy =>
-	[-3, 0, 3].map(wx => {
-		const xs = wx < 0 ? [-2, -1] : wx > 0 ? [1, 2] : [0];
-		const ys = [(wy - 1) / 2, (wy + 1) / 2];
-		return { c: [wx, wy], at: [Math.sign(wx) * 2, (wy + 1) / 2], cover: xs.flatMap(x => ys.map(y => [x, y])) };
-	}),
+	[-3, 0, 3].map(wx => ({
+		c: [wx, wy],
+		at: [wx, wy],
+		cover: [-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [wx + dx, wy + dy])),
+	})),
 );
 const TILES = [];
-for (let y = 0; y <= 3; y++) for (let x = -2; x <= 2; x++) TILES.push([x, y]);
+for (let y = 0; y <= 7; y++) for (let x = -5; x <= 5; x++) TILES.push([x, y]);
 const int = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-const onSpikes = u => u[1] === 0 && Math.abs(u[0]) <= 1;
-const onPillar = u => u[1] === 0 && Math.abs(u[0]) === 2;
+const onSpikes = u => u[1] === 0 && Math.abs(u[0]) <= 3;
+const onPillar = u => u[1] === 0 && Math.abs(u[0]) >= 4;
 const onRow = u => u[1] === 0;
 
 // His turns from a drawn point of the cycle until the cycle comes round again: that span is the loop.
@@ -115,7 +114,7 @@ export function dukeFight(steps, r, o, slot, K) {
 	const shift = shifts.length ? shifts[int(r, 0, shifts.length - 1)] : int(r, 1, 3);
 	const turns = c.turns.map(u => ({ ...u, at: (u.at + shift) % loop })).sort((a, b) => a.at - b.at);
 	const wrap = t => ((t % loop) + loop) % loop;
-	const home = [r() < 0.5 ? -2 : 2, 0];
+	const home = [r() < 0.5 ? -4 : 4, 0];
 	const spits = turns.filter(u => u.kind === 'spit');
 	const ventOf = (u, at) => {
 		// Erupting: risen before this tick and not gone yet.
@@ -123,7 +122,7 @@ export function dukeFight(steps, r, o, slot, K) {
 			const d = wrap(u.at - s.at - D.vent.rise);
 			return s !== u && s.vent && d > 0 && d < D.vent.firstGas + D.vent.gasEvery * puffCount(s) + D.vent.goneAfter;
 		});
-		const w = [at[0] * 2, at[1] * 2];
+		const w = at;
 		let best = null;
 		let bd = Infinity;
 		for (const v of VENTS) {
@@ -147,13 +146,13 @@ export function dukeFight(steps, r, o, slot, K) {
 	const idle = (t, u) => (melee ? (onSpikes(u) ? 0 : 1) : same(u, home) ? 0 : 1);
 	// Each spit in turn is aimed at where he stands planning for only the spits before it.
 	for (const s of spits) {
-		const before = dodgePath({ loop, home, tiles: TILES, danger, idle, reach: 1 });
+		const before = dodgePath({ loop, home, tiles: TILES, danger, idle });
 		s.from = before.path[wrap(s.at - 1)];
 		s.vent = ventOf(s, s.from);
 	}
-	const plan = dodgePath({ loop, home, tiles: TILES, danger, idle, reach: 1 });
+	const plan = dodgePath({ loop, home, tiles: TILES, danger, idle });
 	const at = t => plan.path[wrap(t)];
-	for (const m of plan.moves) steps.push({ at: m.at, actor: 'me', move: { to: m.to, click: false } });
+	for (const m of plan.moves) steps.push({ at: m.at, actor: 'me', move: { to: m.to, click: false, ...(m.run ? { run: true } : {}) } });
 
 	for (const u of turns) {
 		const t = u.at;
@@ -186,7 +185,7 @@ export function dukeFight(steps, r, o, slot, K) {
 		// A standard attack: his icicles at a player on the front row, else his magic.
 		if (onRow(at(t - 1))) {
 			steps.push({ at: t, actor: 'boss', seq: D.seq.melee, spot: { id: D.spot.melee, height: 0 } });
-			for (const x of [-1, 0, 1]) steps.push({ at: t, mapAnim: { id: D.spikes[Math.min(3, Math.abs(x) * 2)], at: [x, 0], height: 0 } });
+			for (let x = -3; x <= 3; x++) steps.push({ at: t, mapAnim: { id: D.spikes[Math.abs(x)], at: [x, 0], height: 0 } });
 			steps.push({ at: t, actor: 'me', hit: { amount: int(r, ...D.dmg.icicle) } });
 			if (onSpikes(at(t + D.slam - 1))) steps.push({ at: wrap(t + D.slam), actor: 'me', hit: { amount: int(r, ...D.dmg.slam) } });
 			continue;

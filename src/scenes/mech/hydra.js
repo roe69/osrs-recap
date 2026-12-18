@@ -9,7 +9,9 @@
 // (8234): five blobs (1644, start 30, end 60 + 10 a tile, heights 160 -> 124, the splash 1645 as each ends) on the
 // player's tile and four tiles within 4 of it, each landing floor(end / 30) ticks on (a landing graphic, 0-7 to a
 // player within a tile of it) and leaving a pool a tick later that hurts for 13 ticks. The player steps clear of
-// every blob before it lands and off the pools. Its shield takes three quarters off his hits in this form.
+// every blob before it lands and off the pools. Its shield takes three quarters off his hits in this form. The room's
+// three chemical vents (34568 red, 34569 green, 34570 blue) erupt together every 8 ticks: hydra_geyser (8279, 160
+// cycles) sent once, then hydra_geyser_off (8280) 5 ticks later, on the room's own clock (sim arena loc seqs).
 //
 // Scene tiles, viewed from the west where the player comes in: x = 10267 - map y, y = 1363 - map x (its south-west map
 // tile (1364, 10265)); its 6 x 6 is about x -3..2, y -6..-1, the south-west tile at x 2, y -1.
@@ -22,6 +24,7 @@ const H = {
 	shot: { ranged: 1663, magic: 1662, delay: 30, base: 40, perTile: 5, startHeights: [120, 140], endHeight: 64, progress: [64, 0], max: 17 },
 	poison: { id: 1644, splash: 1645, delay: 30, base: 60, perTile: 10, startHeight: 160, endHeight: 124, landing: [1646, 1647, 1648, 1649, 1650, 1651, 1652, 1653], landed: [1654, 1655, 1656, 1657, 1658, 1659, 1660, 1661], pool: 13, splashMax: 7, poolDamage: [2, 7] },
 	sw: [2, -1],
+	vents: { locs: [34568, 34569, 34570], every: 8, on: 5, erupt: 8279, off: 8280 },
 };
 
 const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -129,5 +132,16 @@ export function hydraFight(steps, r, o, slot, K) {
 	}
 	for (let j = steps.length - 1; j >= 0; j--) if (steps[j].at >= loop) steps.splice(j, 1);
 	const open = poison ? Math.max(0, poison.at - int(r, 1, 3)) : int(r, 0, 10);
-	return { loop, start: home, overhead: prot(opening), sceneStart: open };
+	const V = H.vents;
+	// Where the vents' clock stands, from draws already made (a new draw would move the loot ring's).
+	const ventAt = (first * 3 + into * 5) % V.every;
+	const arenaLocs = V.locs.map(loc => ({
+		loc,
+		anims: [
+			{ seq: V.erupt, ticks: V.on, once: true },
+			{ seq: V.off, ticks: V.every - V.on, once: true },
+		],
+		animStart: ventAt,
+	}));
+	return { loop, start: home, overhead: prot(opening), sceneStart: open, arenaLocs };
 }

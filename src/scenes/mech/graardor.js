@@ -57,7 +57,7 @@ export function graardorFight(steps, r, o, slot, K) {
 		steps.push({ at: t + s.land, actor: 'me', spot: { id: lands ? G.hit.spot : G.hit.splash, height: G.hit.height } });
 		steps.push({ at: t + s.land, actor: 'me', hit: { amount: lands ? int(r, G.hit.min, G.hit.max) : 0 } });
 	});
-	const actors = set ? K.guardFight(steps, r, set, { loop }) : [];
+	const actors = set ? K.guardFight(steps, r, set, { loop, pray: 'melee' }) : [];
 	// The card opens a couple of ticks before his first slam.
 	const lead = kinds.indexOf('slam');
 	const open = lead >= 0 ? Math.max(0, turns[lead] - int(r, 1, 2)) : 0;

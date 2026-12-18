@@ -33,6 +33,6 @@ export function zilyanaFight(steps, r, o, slot, K) {
 		steps.push({ at: t, actor: 'boss', seq: Z.seq.magic });
 		steps.push({ at: (t + Z.splash.after) % loop, actor: 'me', spot: { id: Z.splash.spot, height: Z.splash.height } });
 	}
-	const actors = set ? K.guardFight(steps, r, set, { loop }) : [];
+	const actors = set ? K.guardFight(steps, r, set, { loop, pray: 'magic' }) : [];
 	return { loop, start: home, overhead: 'magic', actors };
 }

@@ -62,7 +62,7 @@ export function krilFight(steps, r, o, slot, K) {
 		steps.push({ at: t + Math.floor(m.cycles / 30), actor: 'me', spot: { id: lands ? KR.impact.hit : KR.impact.splash, height: KR.impact.height, delay: m.cycles % 30 } });
 		steps.push({ at: t + m.land, actor: 'me', hit: { amount: lands ? int(r, m.min, m.max) : 0 } });
 	});
-	const actors = set ? K.guardFight(steps, r, set, { loop }) : [];
+	const actors = set ? K.guardFight(steps, r, set, { loop, pray: 'melee' }) : [];
 	// The card opens a couple of ticks before his first smash, else his first cast.
 	const lead = kinds.indexOf('smash') >= 0 ? kinds.indexOf('smash') : kinds.indexOf('magic');
 	const open = lead >= 0 ? Math.max(0, turns[lead] - int(r, 1, 2)) : 0;

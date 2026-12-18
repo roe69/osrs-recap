@@ -6,7 +6,7 @@
 // progress 64), the hit on the tick the end cycle falls in, with 160 (rolled a hit) or 85 (a miss) on the player at
 // height 124. Players pray Protect from Missiles: the ranged one is a 0, the magic one comes through (up to 21). On
 // 237 of 537 recorded attacks she knocks the player back on the attack tick: "stunned" 80 on him and a push of a tile
-// away from her (here a scene tile, drawn as a short exact move), and he walks back. Her bodyguards fight about her
+// away from her (drawn as a short exact move), and he walks back. Her bodyguards fight about her
 // (scenes.js BOSS_GUARDS); one or two may already be down at this stage of the fight.
 
 import { attackTicks } from '../dodge.js';
@@ -27,18 +27,19 @@ export function kreeArraFight(steps, r, o, slot, K) {
 	const loop = GWD_LOOP;
 	const half = K.meleeHalf(slot);
 	const melee = o.style === 'melee';
-	// A scene tile is two world tiles here: two out to a side is about where players stand off her.
-	const home = melee ? [int(r, -half, half), 0] : [r() < 0.5 ? -2 : 2, 1];
+	// Ranged and magic stand a few tiles off a front corner of her 5 x 5.
+	const home = melee ? [int(r, -half, half), 0] : [r() < 0.5 ? -4 : 4, 3];
 	const set = guardsAt(K.placeGuards(slot, home), r);
-	// Edge distance in world tiles (a scene tile is two here): scene gap to her footprint, doubled less one.
-	const gap = Math.max(Math.max(0, Math.abs(home[0]) - half), Math.max(0, home[1])) + 1;
-	const end = KA.tornado.base + KA.tornado.perTile * (gap * 2 - 1);
+	// Edge distance from her footprint (x -half..half, rows -5..-1).
+	const gap = Math.max(Math.max(0, Math.abs(home[0]) - half), home[1] + 1);
+	const end = KA.tornado.base + KA.tornado.perTile * gap;
 	const land = Math.floor(end / 30);
 	const first = int(r, 1, KA.speed);
 	const turns = [];
 	for (let t = first; t < loop; t += KA.speed) turns.push(t);
 	// The knockbacks: only while he stands on his home tile, back on it before her next one and the loop's end.
-	const away = [home[0] + (home[0] < 0 ? -1 : 1), home[1] + 1];
+	// A tile straight away from her: back from her front, out on the diagonal off a corner.
+	const away = [home[0] + (Math.abs(home[0]) > half ? Math.sign(home[0]) : 0), home[1] + 1];
 	const knocks = [];
 	for (const t of turns) {
 		const last = knocks[knocks.length - 1];
@@ -74,20 +75,22 @@ export function kreeArraFight(steps, r, o, slot, K) {
 		});
 		const rolled = r() < (magic ? 0.6 : 0.8);
 		const at = (t + land) % loop;
-		steps.push({ at, actor: 'me', spot: { id: rolled ? KA.gfx.hit : KA.gfx.miss, height: KA.gfx.height } });
+		// Delayed to her tornado's end here, so a bodyguard's shot landing near it never claims it (alignShots).
+		steps.push({ at, actor: 'me', spot: { id: rolled ? KA.gfx.hit : KA.gfx.miss, height: KA.gfx.height, delay: end - land * 30 } });
 		steps.push({ at, actor: 'me', hit: { amount: magic && rolled ? int(r, 1, KA.magicMax) : 0 } });
 	}
 	// The bodyguards keep to his home tile: the melee one does not follow him through a push.
-	const actors = set ? K.guardFight(steps, r, set, { loop }) : [];
+	const actors = set ? K.guardFight(steps, r, set, { loop, pray: 'missiles' }) : [];
 	if (set?.melee) {
 		const away = new Set(knocks.flatMap(t => [t, t + 1]));
 		for (let i = steps.length - 1; i >= 0; i--) {
 			const s = steps[i];
-			if ((s.actor === set.melee.id && s.seq !== undefined && away.has(s.at)) || (s.by === set.melee.id && away.has(s.at - 1))) steps.splice(i, 1);
+			if ((s.actor === set.melee.id && s.seq !== undefined && away.has(s.at)) || (s.by === set.melee.id && away.has(s.at))) steps.splice(i, 1);
 		}
 	}
 	for (const t of knocks) {
-		steps.push({ at: t, actor: 'me', spot: { id: KA.gfx.stunned, height: KA.gfx.height } });
+		// Sent with her swing, not with a shot's landing (delay 0 keeps alignShots off it).
+		steps.push({ at: t, actor: 'me', spot: { id: KA.gfx.stunned, height: KA.gfx.height, delay: 0 } });
 		steps.push({ at: t, actor: 'me', move: { to: away, click: false, exact: KA.slide } });
 		steps.push({ at: t + 1, actor: 'me', move: { to: home, click: false } });
 	}

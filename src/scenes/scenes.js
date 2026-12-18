@@ -62,6 +62,7 @@ import { balanceFight } from './mech/balance.js';
 import { serenFight } from './mech/seren.js';
 import { galvekFight } from './mech/galvek.js';
 import { barrowsFight } from './mech/barrows.js';
+import { bossGear } from './mech/_gear.js';
 
 const DEATH = 836; // human_death
 const CHEER = 862; // emote_cheer
@@ -1043,7 +1044,8 @@ const bossSwings = (
 		strike(steps, at, slot, 'me', inTime ? 0 : roll || int(r, 2, HIT_CAP), loop);
 	}
 };
-const profileOf = o => PROFILE[o.style]?.[o.tier] || PROFILE.melee.low;
+// A boss card's setup (_mech/_gear.js) carries its weapon's own profile.
+const profileOf = o => o.profile || PROFILE[o.style]?.[o.tier] || PROFILE.melee.low;
 // The player in a fight: dressed for the style, in melee at the foe's side or a few tiles out with a bow or spell.
 // A ground-mechanic boss (MECH_GROUND) is fought from a fixed tile instead, so its marked tiles line up with him.
 // every fighter stands on a real tile (never `beside`, whose tile a scene cannot walk from or
@@ -1935,7 +1937,7 @@ const SOL = {
 	},
 	cooldown: { spear: [7, 6], shield: [6, 5], grapple: [7, 7], short: [12, 11], long: [12, 12] },
 	parry: 4177,
-	crystal: { npc: 12824, charge: 10801, fire: 10802, chargeSpot: 2689, fireSpot: 2693, impact: 2697 },
+	crystal: { npc: 12824, charge: 10801, fire: 10802, chargeSpot: 2689, fireSpot: 2693, impact: 2697, height: 128 },
 	totem: { npc: 12825, seq: 10828, proj: 2687, every: 6 },
 	sand: 50746,
 	shields: [50753, 50754, 50755, 50756, 50757, 50758],
@@ -1958,12 +1960,14 @@ const solPattern = (style, variant) => {
 		}
 	return out;
 };
-// Where each edge's crystal spawns and the span it crawls ([fixed axis value, along from, along to]).
+// Where each edge's crystal spawns and the span it crawls ([fixed axis value, along from, along to]); `beam` = its
+// beam spotanims' offset from 2689 / 2693 (recorded: one per edge, the seq pointing the model the beam's way; map axes,
+// as this arena is seen from the south).
 const SOL_EDGES = {
-	north: { axis: 'y', at: -6, spawn: [-6, -4], span: [-6, 5] },
-	south: { axis: 'y', at: 7, spawn: [-6, -4], span: [-6, 5] },
-	west: { axis: 'x', at: -7, spawn: [4, 6], span: [-5, 6] },
-	east: { axis: 'x', at: 6, spawn: [4, 6], span: [-5, 6] },
+	north: { axis: 'y', at: -6, spawn: [-6, -4], span: [-6, 5], beam: 0 },
+	south: { axis: 'y', at: 7, spawn: [-6, -4], span: [-6, 5], beam: 2 },
+	west: { axis: 'x', at: -7, spawn: [4, 6], span: [-5, 6], beam: 3 },
+	east: { axis: 'x', at: 6, spawn: [4, 6], span: [-5, 6], beam: 1 },
 };
 const solFight = (steps, r, o) => {
 	const S = SOL;
@@ -2053,10 +2057,13 @@ const solFight = (steps, r, o) => {
 			steps.push({ at: c + 4, actor: cr.id, seq: S.crystal.fire });
 			for (const b of line) {
 				const delay = 3 * chebyshev(b, from);
-				steps.push({ at: c, mapAnim: { id: S.crystal.chargeSpot + cr.k, at: b, height: 0, delay } });
-				steps.push({ at: c + 4, mapAnim: { id: S.crystal.fireSpot + cr.k, at: b, height: 0, delay } });
+				steps.push({ at: c, mapAnim: { id: S.crystal.chargeSpot + cr.e.beam, at: b, height: S.crystal.height, delay } });
+				steps.push({ at: c + 4, mapAnim: { id: S.crystal.fireSpot + cr.e.beam, at: b, height: S.crystal.height, delay } });
 			}
-			steps.push({ at: c + 4, mapAnim: { id: S.crystal.impact, at: line[line.length - 1], height: 0 } });
+			// The impact on the wall tile past the last beam tile, with that tile's delay.
+			const far = line[line.length - 1];
+			const wall = [far[0] + Math.sign(far[0] - from[0]), far[1] + Math.sign(far[1] - from[1])];
+			steps.push({ at: c + 4, mapAnim: { id: S.crystal.impact, at: wall, height: S.crystal.height, delay: 3 * chebyshev(far, from) } });
 			hit.push(...line);
 		}
 		beams.set(c + 4, hit);
@@ -2426,8 +2433,7 @@ const LOOT_LOOP = 40;
 // the floor, no pet walking about).
 // Each stage slot's footprint size (tiles), posed height and posed radius (units; the bounding cylinder of its stand
 // seq about the footprint centre), measured from the cache with the sim's standingExtent for EVERY slot the page can
-// show (BOSS_MODELS and the guests). The stage's scene scale follows the height (sim sceneScale: round(top * 0.35 /
-// 200), 1..6). A slot not listed is 3 tiles, 400 units, no radius.
+// show (BOSS_MODELS and the guests). A slot not listed is 3 tiles, 400 units, no radius.
 const BOSS_FOOT = {
 	'npc:5887': [6, 773, 440], // Abyssal Sire
 	hydra: [6, 544, 372],
@@ -2504,7 +2510,9 @@ const BOSS_FOOT = {
 };
 const footOf = slot => {
 	const [size, top, radius = 0] = BOSS_FOOT[slot] || [3, 400];
-	return { size, top, radius, scale: Math.max(1, Math.min(6, Math.round((top * 0.35) / 200))) };
+	// Boss cards are drawn at real size (the player and minions read too big beside Duke and
+	// Kree'arra at the stage's old 2x): one world tile a scene tile for every slot (sceneFor sends scale 1).
+	return { size, top, radius, scale: 1 };
 };
 // The loot ring hugs the MODEL, the same way round every boss (the King Black Dragon's ring stood
 // far off it, a 5 tile footprint under a low body): RING_BODY of its posed radius plus RING_GAP tiles, and never
@@ -2580,48 +2588,51 @@ const lootRing = (picks, r, { loop, around = 'boss', slot = null }) => {
 // arena: graardor / kree-arra from their fight's start, the rest stageNpcArenas.ts). A `melee` one walks with the
 // player and swings at him from the tile beside him; the others attack from where they stand: `seq`, `cast` [spot,
 // height] on themselves, `shot` the projectile (start / end cycles = base + perTile x tiles, heights, slope,
-// progress), the hit on the tick its end cycle falls in. `idle` ones only stand there (Nex's mages until their
-// phase; Eldric, whose attacks the scene does not play). Every hit on the player is small; on the deaths card a 0.
+// progress), the hit on the tick its end cycle falls in, or on the attack tick with `now` (Skree, Balfrug). `style`
+// is what the player's protect prayer blocks (a prayed hit is a 0), `max` the max hit; `impact` [spot, height] goes
+// on the player with the shot's end cycle as delay when it lands, the splash 85 (height 124) when a magic one does
+// not. A melee one hits on its attack tick. `idle` ones only stand there (Nex's mages until their phase; Eldric,
+// whose attacks the scene does not play). On the deaths card every guard hit is a 0.
 const flight = (start, base, perTile, sh, eh, slope, progress) => ({ start, base, perTile, sh, eh, slope, progress });
 const BOSS_GUARDS = {
-	// graardor/data.ts SPAWN tiles, MINION_SEQ, SPOT, STEELWILL_FLIGHT / GRIMSPIKE_FLIGHT; viewed from the west door.
+	// graardor/data.ts SPAWN tiles, MINION_SEQ, SPOT, MAX_HIT, STEELWILL_FLIGHT / GRIMSPIKE_FLIGHT; viewed from the west door.
 	graardor: {
 		c: [2874, 5360],
 		view: 1,
 		guards: [
-			{ npc: 2216, size: 1, at: [2866.5, 5358.5], melee: true, seq: 6154 }, // Sergeant Strongstack
-			{ npc: 2217, size: 1, at: [2872.5, 5352.5], seq: 7071, cast: [1216, 30], proj: 1217, shot: flight(30, 46, 10, 90, 124, 16, 64) }, // Steelwill
-			{ npc: 2218, size: 1, at: [2868.5, 5362.5], seq: 7073, cast: [1219, 0], proj: 1220, shot: flight(30, 46, 5, 120, 146, 15, 11) }, // Grimspike
+			{ npc: 2216, size: 1, at: [2866.5, 5358.5], melee: true, seq: 6154, style: 'melee', max: 15 }, // Sergeant Strongstack
+			{ npc: 2217, size: 1, at: [2872.5, 5352.5], seq: 7071, cast: [1216, 30], proj: 1217, shot: flight(30, 46, 10, 90, 124, 16, 64), style: 'magic', max: 15, impact: [166, 124] }, // Steelwill
+			{ npc: 2218, size: 1, at: [2868.5, 5362.5], seq: 7073, cast: [1219, 0], proj: 1220, shot: flight(30, 46, 5, 120, 146, 15, 11), style: 'ranged', max: 21 }, // Grimspike
 		],
 	},
-	// kree-arra/data.ts SPAWN, GUARD_SEQ, SPOT, SKREE_FLIGHT / GEERIN_FLIGHT; viewed from the door (south).
+	// kree-arra/data.ts SPAWN, GUARD_SEQ, SPOT, MAX_HIT, SKREE_FLIGHT / GEERIN_FLIGHT; viewed from the door (south).
 	'kree-arra': {
 		c: [2834.5, 5304.5],
 		view: 0,
 		guards: [
-			{ npc: 3165, size: 2, at: [2834, 5298], melee: true, seq: 6957 }, // Flight Kilisa
-			{ npc: 3163, size: 2, at: [2841, 5304], seq: 6955, cast: [1194, 0], proj: 1201, shot: flight(31, 46, 10, 400, 124, 16, 64) }, // Wingman Skree
-			{ npc: 3164, size: 2, at: [2829, 5300], seq: 6956, proj: 1192, shot: flight(41, 46, 5, 250, 146, 15, 11) }, // Flockleader Geerin
+			{ npc: 3165, size: 2, at: [2834, 5298], melee: true, seq: 6957, style: 'melee', max: 15 }, // Flight Kilisa
+			{ npc: 3163, size: 2, at: [2841, 5304], seq: 6955, cast: [1194, 0], proj: 1201, shot: flight(31, 46, 10, 400, 124, 16, 64), style: 'magic', max: 16, impact: [1195, 0], now: true }, // Wingman Skree
+			{ npc: 3164, size: 2, at: [2829, 5300], seq: 6956, proj: 1192, shot: flight(41, 46, 5, 250, 146, 15, 11), style: 'ranged', max: 25 }, // Flockleader Geerin
 		],
 	},
-	// zilyana/data.ts SPAWN, *_SEQ, SPOT, GROWLER_FLIGHT / BREE_FLIGHT; stageNpcArenas view 3 (east).
+	// zilyana/data.ts SPAWN, *_SEQ, SPOT, MAX_HIT, GROWLER_FLIGHT / BREE_FLIGHT; stageNpcArenas view 3 (east).
 	'npc:2205': {
 		c: [2898, 5270],
 		view: 3,
 		guards: [
-			{ npc: 2206, size: 2, at: [2904, 5262], melee: true, seq: 6376 }, // Starlight
-			{ npc: 2207, size: 3, at: [2897.5, 5265.5], seq: 7037, cast: [1182, 30], proj: 1183, shot: flight(35, 46, 10, 50, 70, 5, 100) }, // Growler
-			{ npc: 2208, size: 2, at: [2903, 5275], seq: 7026, cast: [1185, 0], proj: 1190, shot: flight(30, 46, 5, 240, 146, 15, 150) }, // Bree
+			{ npc: 2206, size: 2, at: [2904, 5262], melee: true, seq: 6376, style: 'melee', max: 15 }, // Starlight
+			{ npc: 2207, size: 3, at: [2897.5, 5265.5], seq: 7037, cast: [1182, 30], proj: 1183, shot: flight(35, 46, 10, 50, 70, 5, 100), style: 'magic', max: 16, impact: [1184, 0] }, // Growler
+			{ npc: 2208, size: 2, at: [2903, 5275], seq: 7026, cast: [1185, 0], proj: 1190, shot: flight(30, 46, 5, 240, 146, 15, 150), style: 'ranged', max: 16 }, // Bree
 		],
 	},
-	// kril/data.ts SPAWN, SIZE, GUARD_SEQ, SPOT, FLIGHT; stageNpcArenas view 2 (north).
+	// kril/data.ts SPAWN, SIZE, GUARD_SEQ, SPOT, MAX_HIT, FLIGHT; stageNpcArenas view 2 (north).
 	'npc:3129': {
 		c: [2927.5, 5324.5],
 		view: 2,
 		guards: [
-			{ npc: 3130, size: 3, at: [2933.5, 5329.5], melee: true, seq: 64 }, // Tstanon Karlak
-			{ npc: 3131, size: 2, at: [2920, 5328], seq: 7077, cast: [1222, 0], proj: 1223, shot: flight(30, 51, 5, 120, 146, 15, 11) }, // Zakl'n Gritch
-			{ npc: 3132, size: 3, at: [2922.5, 5320.5], seq: 4630, cast: [1226, 30], proj: 1227, shot: flight(30, 46, 10, 90, 124, 16, 64) }, // Balfrug Kreeyath
+			{ npc: 3130, size: 3, at: [2933.5, 5329.5], melee: true, seq: 64, style: 'melee', max: 15 }, // Tstanon Karlak
+			{ npc: 3131, size: 2, at: [2920, 5328], seq: 7077, cast: [1222, 0], proj: 1223, shot: flight(30, 51, 5, 120, 146, 15, 11), style: 'ranged', max: 21 }, // Zakl'n Gritch
+			{ npc: 3132, size: 3, at: [2922.5, 5320.5], seq: 4630, cast: [1226, 30], proj: 1227, shot: flight(30, 46, 10, 90, 124, 16, 64), style: 'magic', max: 16, impact: [157, 124], now: true }, // Balfrug Kreeyath
 		],
 	},
 	// nex/data.ts CENTRE_SW, MAGE_TILES (they stand in the corners, immune until their phase); view 1 (west).
@@ -2716,8 +2727,10 @@ const placeGuards = (slot, base) => {
 // The guards as actors and steps once the player's walks are in `steps`: the melee one copies each of his moves
 // (beside him the whole time), the others turn to him; each swings every 5 ticks (GWD bodyguards' speed) while it
 // can, its hits landing before `until`. `zero`: every hit a 0 (the deaths card's health bar is the boss's to empty).
+// `pray`: the player's protect prayer ('melee' / 'missiles' / 'magic'), which turns that style's hits to 0s.
 const GUARD_SPEED = 5;
-const guardFight = (steps, r, set, { loop, until = loop, zero = false, me = 'me' }) => {
+const GUARD_MISS = 0.4;
+const guardFight = (steps, r, set, { loop, until = loop, zero = false, me = 'me', pray = null }) => {
 	const actors = [];
 	for (const gd of set.guards) actors.push({ id: gd.id, npc: gd.npc, at: gd.at, face: gd.face || me, fit: false });
 	if (set.melee) {
@@ -2729,20 +2742,23 @@ const guardFight = (steps, r, set, { loop, until = loop, zero = false, me = 'me'
 	const splat = new Set(steps.filter(s => s.actor === me && s.hit).map(s => s.at));
 	for (const gd of set.guards) {
 		if (gd.idle) continue;
+		const prayed = !!pray && (gd.style === 'ranged' ? 'missiles' : gd.style) === pray;
 		for (let t = int(r, 1, GUARD_SPEED); t < loop; t += GUARD_SPEED) {
-			const amount = zero || r() < 0.4 ? 0 : int(r, 1, 12);
+			const landed = !zero && !prayed && r() >= GUARD_MISS;
+			const amount = landed ? int(r, 1, gd.max || 12) : 0;
 			if (gd.melee) {
-				if (moving.has(t) || t + 1 >= until || splat.has(t + 1)) continue;
-				splat.add(t + 1);
+				// Its swing lands on the tick it is swung, from the tile beside him (never mid-step).
+				if (moving.has(t) || t >= until || splat.has(t)) continue;
+				splat.add(t);
 				steps.push({ at: t, actor: gd.id, seq: gd.seq });
-				steps.push({ at: t + 1, actor: me, hit: { amount }, by: gd.id });
+				steps.push({ at: t, actor: me, hit: { amount }, by: gd.id });
 				continue;
 			}
 			// The shot: a fixed row (the Dagannoth Kings), or its flight over the tiles to the player's home tile.
 			const row = gd.row;
 			const tiles = Math.max(1, chebyshev(gd.at, set.base) - gd.n) * footOf(set.slot).scale;
 			const cycles = row ? row.cycles : gd.shot.base + gd.shot.perTile * tiles;
-			const land = t + (row ? row.land : Math.floor(cycles / 30));
+			const land = t + (row ? row.land : gd.now ? 0 : Math.max(1, Math.floor(cycles / 30)));
 			if (land >= until || splat.has(land)) continue;
 			splat.add(land);
 			steps.push({ at: t, actor: gd.id, seq: gd.seq });
@@ -2754,6 +2770,9 @@ const guardFight = (steps, r, set, { loop, until = loop, zero = false, me = 'me'
 					actor: gd.id,
 					projectile: { id: gd.proj, to: me, ticks: Math.ceil(cycles / 30), delay: gd.shot.start, cycles, startHeight: gd.shot.sh, endHeight: gd.shot.eh, slope: gd.shot.slope, progress: gd.shot.progress },
 				});
+			// Its impact (or a magic splash) is sent with the shot, timed to the flight's end.
+			if (gd.impact && landed) steps.push({ at: t, actor: me, spot: { id: gd.impact[0], height: gd.impact[1], delay: cycles }, by: gd.id });
+			else if (gd.impact) steps.push({ at: t, actor: me, spot: { id: 85, height: 124, delay: cycles }, by: gd.id });
 			steps.push({ at: land, actor: me, hit: { amount }, by: gd.id });
 		}
 	}
@@ -2779,10 +2798,14 @@ const mostKilled = (o, r = seeded(1), { slot = null } = {}) => {
 			...(f.sceneStart ? { start: f.sceneStart } : {}),
 			// A fight whose mechanics come from behind the boss looks down on the room (Cerberus' souls).
 			...(f.pitch ? { pitch: f.pitch, frame: f.frame } : {}),
+			// The camera tracking actors as the game's follows the player (sim scene `follow`).
+			...(f.follow ? { follow: f.follow } : {}),
 			actors: [me, ...(f.actors || [])],
 			...(f.locs?.length ? { locs: f.locs } : {}),
 			...(f.decor?.length ? { decor: f.decor } : {}),
 			...(f.ground ? { ground: f.ground } : {}),
+			// The arena's own animated objects on the fight's clock (the Hydra's vents).
+			...(f.arenaLocs?.length ? { arenaLocs: f.arenaLocs } : {}),
 			items,
 			steps,
 		};
@@ -4754,6 +4777,8 @@ export function sceneFor(card, outfit = DEFAULT_OUTFIT, seed = 1, showing = 0) {
 	const slide = skill ? { ...card, empty: true, skill } : card;
 	const o = playerOf(outfit, seed);
 	const scene = petsAndPhases(withRing(playFor(slide, o, seed, showing), slide, seed), slide, seed);
+	// With a boss up, real size whatever the stage's own default (an older stage drew Duke's and Kree'arra's 2x).
+	if (scene && !slide.empty && !scene.rotate && scene.scale === undefined) scene.scale = 1;
 	return unmarked(floatItems(alignShots(dress(scene, placeFor(slide), false))));
 }
 // No tile is ever marked on the stage: a boss mechanic's warning tiles (`marks` steps) are planned (the players still
@@ -5166,7 +5191,7 @@ function reachToAttack(scene, slot) {
 function playFor(slide, outfit, seed, showing) {
 	const slot = slide.empty ? null : slide.slot;
 	const scene = sceneOf(slide, outfit, seed, showing);
-	// A boss card's scene is drawn at its boss's stage scale (Duke and Kree'arra 2x) unless it sets its own.
+	// A boss card's scene is drawn at real size (footOf) unless it sets its own scale.
 	const scale = scene?.scale || (slot && !scene?.ground ? footOf(slot).scale : 1);
 	return reachToAttack(standToAttack(scene, scale), slot);
 }
@@ -5200,9 +5225,11 @@ function sceneOf(slide, outfit, seed, showing = 0) {
 		// Your top bosses and everyone's: the boss of the list's current row (`slot`), fought under its loot ring.
 		case 'top-boss':
 		case 'bosses':
-			return slide.slot ? mostKilled(fightGear(o, slide.slot), r, ctx) : null;
+			return slide.slot
+				? mostKilled(bossGear(o, slide.slot, `${slide.id}#${seed}#${showing}`) || fightGear(o, slide.slot), r, ctx)
+				: null;
 		case 'deaths':
-			return deaths(fightGear(o, slide.slot), r, slide.slot || null);
+			return deaths(bossGear(o, slide.slot, `deaths#${seed}`) || fightGear(o, slide.slot), r, slide.slot || null);
 		case 'xp':
 			return xp(o, r, v);
 		case 'skillbosses':

@@ -4,7 +4,8 @@
 // He swings every 5 ticks (10340), the splat a tick on, 0 to a quarter of his max through Protect from Melee. Axe
 // sets every 13 ticks (8 once enraged, below a third): on each tile of a set a tendril (12225) rises (10364), throws
 // a tick on (10365) and is replaced 3 ticks after the rise by its axe (12227), which flies 0, 2, 4, 6 and 7 tiles
-// along its way on its first tick and the next four (corners diagonally, edges straight), gone on the fifth; it hits
+// along its way on its first tick and the next four (corners diagonally, edges straight; recorded as exact moves of 30
+// cycles a tick, a tile out already on the first), gone on the fifth; it hits
 // whoever ended a tick in its 3 x 3 on the next tick (8-17 prayed), and the hit starts the bleed (3 at +6, +11, +16
 // and 2 ticks after every tick he ran). One axe above 690 hitpoints, two (now and then three) to 350, three below.
 // Below 570 a head (12226) may rise with a swing (one in three, one in two enraged, never two swings running) in the
@@ -159,9 +160,16 @@ export function vardorvisFight(steps, r, o, slot, K) {
 	let bleedFrom = -1;
 	axes.forEach((a, n) => {
 		const id = `axe${n}`;
-		actors.push({ id, npc: V.npc.axe, at: toScene(a.path[0]), hidden: true, fit: false });
+		// As the game moves it: each tick an exact move in a straight line (a tile out already on the tick it appears),
+		// spinning on its stand seq all the while. An exact move turns nobody, so a step while still hidden, the tick
+		// before, turns it its way.
+		const d = TENDRILS[a.i].d;
+		const back = [a.path[0][0] - d[0], a.path[0][1] - d[1]];
+		actors.push({ id, npc: V.npc.axe, at: toScene(back), hidden: true, fit: false });
+		steps.push({ at: a.S - 1, actor: id, move: { to: toScene(a.path[0]), click: false } });
 		steps.push({ at: a.S, show: [id] });
-		for (let k = 1; k < a.path.length; k++) steps.push({ at: a.S + k, actor: id, move: { to: toScene(a.path[k]), run: true, click: false } });
+		steps.push({ at: a.S, actor: id, move: { to: toScene([a.path[0][0] + d[0], a.path[0][1] + d[1]]), exact: 30, click: false } });
+		for (let k = 1; k < a.path.length; k++) steps.push({ at: a.S + k, actor: id, move: { to: toScene(a.path[k]), exact: 30, click: false } });
 		steps.push({ at: wrap(a.S + a.path.length), hide: [id] });
 		// One hit an axe, on the first tick he ended in its 3 x 3.
 		const k = a.path.findIndex((c, j) => cheb(c, toM(at(a.S + j))) <= 1);

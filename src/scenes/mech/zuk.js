@@ -59,12 +59,18 @@ const Z = {
 	range: 10,
 };
 const LOOP = 120;
+// The follow camera: from behind the player looking north over the lava at Zuk (pitch, JAU14), framing the player and
+// Zuk (his shield and healers stand between them), Zuk's drawn height this share of the stage's at the closest.
+const FOLLOW = { actors: ['me', 'boss'], margin: 0.1, size: [0.35, 0.55] };
+const PITCH = 900;
 // The tiles the player uses (tools/test-recap-fights.mjs): the players' floor's three cover rows and one more.
 export const zukArea = { x0: -14, x1: 14, y0: 5, y1: 8 };
 const ROWS = [5, 6, 7];
 const TILES = [];
 for (let y = 5; y <= 8; y++) for (let x = -14; x <= 14; x++) TILES.push([x, y]);
-const STAGES = ['shield', 'set', 'jad', 'enraged'];
+// The enraged stage (his healers up) is drawn half the time: it is most of the fight (46 of 52 attacks in the one
+// recording that reached the kill at a normal pace, the healers healing him back up).
+const STAGES = ['shield', 'set', 'jad', 'enraged', 'enraged', 'enraged'];
 const int = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
 const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 const covered = (u, g) => Math.abs(u[0] - g) <= 2 && ROWS.includes(u[1]);
@@ -117,11 +123,17 @@ export function zukFight(steps, r, o, slot, K) {
 	const actors = [{ id: 'glyph', npc: Z.glyph.npc, at: [G(0), Z.glyph.row], fit: false }];
 	for (const m of g.moves) steps.push({ at: m.at, actor: 'glyph', move: { to: m.to, click: false } });
 
-	// The healers (enraged): which the player has tagged (they throw rocks at him), and each one's throw clock.
+	// The healers (enraged): which the player has tagged (they throw rocks at him), and each one's throw clock. They
+	// spawn together and heal in step (spawn + 4, then every 3); a tagged one throws on its own clock from its tag.
+	const healPhase = int(r, 0, Z.mejjak.every - 1);
 	const healers = enraged
-		? Z.mejjak.xs.map((x, i) => ({ id: `mejjak${i}`, x, phase: int(r, 0, Z.mejjak.every - 1), tagged: false }))
+		? Z.mejjak.xs.map((x, i) => ({ id: `mejjak${i}`, x, phase: healPhase, tagged: false }))
 		: [];
-	if (enraged) for (const h of K.shuffled(healers, r).slice(0, int(r, 1, 2))) h.tagged = true;
+	if (enraged)
+		for (const h of K.shuffled(healers, r).slice(0, int(r, 1, 2))) {
+			h.tagged = true;
+			h.phase = int(r, 0, Z.mejjak.every - 1);
+		}
 	const volleys = [];
 	for (const h of healers.filter(x => x.tagged)) for (let t = h.phase; t < LOOP; t += Z.mejjak.every) volleys.push({ h, at: t });
 	volleys.sort((a, b) => a.at - b.at);
@@ -279,8 +291,10 @@ export function zukFight(steps, r, o, slot, K) {
 		...(stage === 'set' || stage === 'jad' ? { overhead: 'magic' } : {}),
 		actors,
 		sceneStart: Math.max(0, open - int(r, 1, 2)),
-		pitch: 2000,
-		// The steep camera over the player's rows (BOSS_STAND.zuk), taking in the set or Jad behind him.
+		pitch: PITCH,
+		// The camera tracks the player as the game's does, keeping Zuk in view.
+		follow: FOLLOW,
+		// Framed until the follow takes over (a stage built before it): the player's rows, the set or Jad behind him.
 		frame: [[-3, 9], [3, 9], [0, 5], ...(stage === 'set' ? [Z.set.xil.at, Z.set.zek.at] : stage === 'jad' ? [[Z.jad.at[0], Z.jad.at[1] + 2]] : [])],
 	};
 }
