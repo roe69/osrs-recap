@@ -266,15 +266,52 @@ function inScroller(node: Element | null, root: Element): boolean {
   return false;
 }
 
-// A card's name on the strip of cards (its eyebrow, where that names it alone).
+// A card's name on the dock (its eyebrow, where that names it alone).
 const THUMB: Record<string, string> = {
   year: 'The year',
+  daily: 'Daily XP',
+  best: 'Best stretches',
   xp: 'XP gained',
+  mvp: 'MVP',
   'top-boss': 'Top bosses',
+  bossers: 'Top bossers',
   skillbosses: 'Skilling bosses',
+  records: 'Personal bests',
+  clues: 'Clues and minigames',
   summary: 'Summary',
 };
 const thumbOf = (c: Card) => THUMB[c.id] ?? c.eyebrow;
+// The dock's heading over each run of cards (player and group recaps; an unknown card joins the run before it).
+const GROUP: Record<string, string> = {
+  year: 'The year',
+  daily: 'The year',
+  best: 'The year',
+  mvp: 'The year',
+  xp: 'Skills',
+  'top-boss': 'Bosses',
+  bossers: 'Bosses',
+  skillbosses: 'Bosses',
+  members: 'The group',
+  records: 'Achievements',
+  clues: 'Achievements',
+  milestones: 'Achievements',
+  competitions: 'Achievements',
+  summary: 'Summary',
+};
+const GROUP_RECAP: Record<string, string> = { milestones: 'The group', competitions: 'The group' };
+
+/** The cards in runs under one heading each, in card order. */
+function dockGroups(cards: Card[]): { label: string; items: number[] }[] {
+  const isGroup = cards.some((c) => c.id === 'members' || c.id === 'mvp' || c.id === 'bossers');
+  const out: { label: string; items: number[] }[] = [];
+  cards.forEach((c, i) => {
+    const last = out[out.length - 1];
+    const label = (isGroup && GROUP_RECAP[c.id]) || GROUP[c.id] || last?.label || 'The year';
+    if (last && last.label === label) last.items.push(i);
+    else out.push({ label, items: [i] });
+  });
+  return out;
+}
 
 function readSeen(key: string | null | undefined): boolean {
   if (!key) return false;
@@ -327,11 +364,20 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const cardPrev = h('button', { type: 'button', 'aria-label': 'Previous card', title: 'Previous card', onclick: () => go(at - 1) }, ICON.prev());
   const cardNext = h('button', { type: 'button', 'aria-label': 'Next card', title: 'Next card', onclick: () => go(at + 1) }, ICON.next());
   const browseBtn = h('button', { type: 'button', 'aria-label': 'Browse all cards', title: 'Browse all cards', onclick: () => browse() }, ICON.grid());
-  // The strip of cards, while browsing: one button per card, the current one marked.
+  // The dock at the bottom, while browsing: the cards in groups, one fixed square a card, the current one marked
+  // (and the only one in the tab order).
   const thumbs = cards.map((c, i) =>
-    h('button', { type: 'button', class: 'thumb', title: c.title, 'aria-label': `${c.eyebrow}: ${c.title}`, onclick: () => go(i) }, thumbOf(c)),
+    h(
+      'button',
+      { type: 'button', class: 'thumb', title: c.title, 'aria-label': `${c.eyebrow}: ${c.title}`, tabindex: '-1', style: `--rv-i: ${i}`, onclick: () => go(i) },
+      h('span', 'thumbLabel', thumbOf(c)),
+    ),
   );
-  const dock = h('nav', { class: 'dock', 'aria-label': 'Recap cards', hidden: true }, thumbs);
+  const dock = h(
+    'nav',
+    { class: 'dock', 'aria-label': 'Recap cards', hidden: true },
+    dockGroups(cards).map((g) => h('div', 'group', h('div', 'groupLabel', g.label), h('div', 'thumbs', g.items.map((i) => thumbs[i]!)))),
+  );
   const musicPart = h('div', { class: 'deskBarPart musicPart', hidden: true });
   // The card's picker: which boss is fought on a fight card, which scene holds the final card (or Shuffle).
   const varyBox = h('div', { class: 'deskBarPart vary', hidden: true });
@@ -504,11 +550,15 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     rowAt = -1;
     held = false;
     const c = card();
+    // Focus in the dock follows the current card (keys move it through the cards).
+    const dockFocus = dock.contains(document.activeElement);
     thumbs.forEach((t, j) => {
       t.classList.toggle('thumbCurrent', j === at);
+      t.tabIndex = j === at ? 0 : -1;
       if (j === at) t.setAttribute('aria-current', 'step');
       else t.removeAttribute('aria-current');
     });
+    if (dockFocus) thumbs[at]!.focus({ preventScroll: true });
     if (!dock.hidden) thumbs[at]!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     showing = shows.get(c.id) ?? 0;
     shows.set(c.id, showing + 1);
@@ -539,6 +589,8 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
 
   /** Browsing: the strip of cards is up, the story no longer moves on by itself, later visits open on the summary. */
   function browse(): void {
+    // The first viewing ends on this visit: the dock rises in.
+    if (!browsing) dock.classList.add('dockReveal');
     browsing = true;
     held = false;
     if (seenKey) {
@@ -562,6 +614,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   /** Plays the cards from the first again. */
   function replay(): void {
     browsing = false;
+    dock.classList.remove('dockReveal');
     paintMode();
     go(0);
   }
@@ -664,12 +717,15 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   function sendInset(): void {
     // The stack ends one gap over the bar, whatever height the bar wraps to.
     info.style.setProperty('--rv-bar-h', `${bar.offsetHeight}px`);
+    // The bar and the stack stand on the dock while it is up; a wide stage frames its scene above it.
+    const dockH = dock.hidden ? 0 : dock.offsetHeight;
+    scene.style.setProperty('--rv-dock-h', `${dockH}px`);
     if (!stage) return;
     const tall = window.innerWidth < window.innerHeight * 1.2;
     stage.tall(tall);
     const top = info.getBoundingClientRect().top;
     const stackTop = Math.min(hero.getBoundingClientRect().top, top + info.offsetHeight);
-    stage.inset({ top: 0, bottom: tall ? Math.max(0, Math.round(window.innerHeight - stackTop)) : 0 });
+    stage.inset({ top: 0, bottom: tall ? Math.max(0, Math.round(window.innerHeight - stackTop)) : dockH });
   }
 
   // ---- the clock ----
@@ -745,7 +801,15 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const onWheel = (e: WheelEvent) => {
     if (waiting || e.ctrlKey) return;
     const t = e.target as Element;
-    if (t.closest('.dd-list, .music, .dock') || inScroller(t, scene)) return;
+    // Over the dock a plain wheel scrolls it sideways when it overflows.
+    if (t.closest('.dock')) {
+      if (dock.scrollWidth > dock.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        dock.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      }
+      return;
+    }
+    if (t.closest('.dd-list, .music') || inScroller(t, scene)) return;
     e.preventDefault();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const now = performance.now();

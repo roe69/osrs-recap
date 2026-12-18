@@ -290,7 +290,7 @@ a { color: var(--rv-gold); }
 /* Everything the card says is one stack at the bottom centre: the title, its stat panel, then the control bar. */
 .info.infoDesk {
   position: absolute;
-  inset: var(--rv-pad) var(--rv-pad-x) var(--rv-gap);
+  inset: var(--rv-pad) var(--rv-pad-x) calc(var(--rv-dock-h, 0px) + var(--rv-gap));
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -602,7 +602,7 @@ a { color: var(--rv-gold); }
 .deskBar {
   position: absolute;
   z-index: 3;
-  bottom: var(--rv-gap);
+  bottom: calc(var(--rv-dock-h, 0px) + var(--rv-gap));
   left: 0;
   right: 0;
   display: flex;
@@ -679,34 +679,82 @@ a { color: var(--rv-gold); }
 /* Elements whose display a rule above sets: hidden still hides them. */
 .story[hidden], .dock[hidden], .deskBarPart[hidden], .deskBarPart button[hidden], .tip[hidden] { display: none; }
 
-/* The strip of cards while browsing (after the first viewing): where the story's segments are, one button a card. */
+/* The dock while browsing (after the first viewing): the cards under their group headings along the bottom, every
+   card the same square. Too wide for the window it scrolls sideways, centred while it fits. */
 .dock {
   position: absolute;
-  top: 0.25rem;
-  left: var(--rv-pad);
-  right: var(--rv-pad);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 3;
   display: flex;
   justify-content: safe center;
-  gap: 4px;
-  padding-bottom: 2px;
+  align-items: flex-start;
+  gap: 4px clamp(16px, 3cqi, 40px);
+  padding: clamp(8px, 1.4vh, 16px) var(--rv-pad);
   overflow-x: auto;
-  scrollbar-width: none;
-}
-.thumb {
-  flex: 0 0 auto;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--rv-line);
-  border-radius: 8px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rv-line) transparent;
+  border-top: 1px solid var(--rv-line);
   background: var(--rv-panel);
+}
+.group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.groupLabel {
   color: var(--rv-grey);
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 2px;
+  text-transform: uppercase;
   white-space: nowrap;
+  text-shadow: var(--rv-drop);
+}
+.thumbs { display: flex; gap: 8px; }
+.thumb {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: clamp(84px, 13vh, 88px);
+  height: clamp(58px, 10vh, 64px);
+  padding: 4px 3px;
+  overflow: hidden;
+  border: 1px solid var(--rv-line);
+  border-radius: 6px;
+  background: rgba(var(--rv-fog-rgb), 0.35);
+  color: var(--rv-grey);
   cursor: pointer;
 }
-.thumb:hover, .thumb:focus-visible { color: var(--rv-parchment); background: rgba(40, 30, 20, 0.9); outline: none; }
-.thumb.thumbCurrent { color: var(--rv-gold); border-color: var(--rv-gold); }
-.browsing .swapBusy { top: calc(0.25rem + 28px + 0.5rem); }
+/* Two balanced lines inside the fixed square; the clamp is a backstop (the card's title is its tooltip). */
+.thumbLabel {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--rv-gold);
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: var(--rv-drop);
+}
+.thumb:focus-visible { outline: 2px solid var(--rv-gold); outline-offset: -4px; }
+@media (hover: hover) {
+  .thumb:hover { border-color: var(--rv-gold); color: var(--rv-parchment); }
+}
+.thumb.thumbCurrent {
+  border-color: var(--rv-gold);
+  color: var(--rv-parchment);
+  background: rgba(201, 166, 107, 0.24);
+  box-shadow: inset 0 -2px var(--rv-gold);
+}
+/* The end of a first viewing: the dock rises in, then its cards one after another. */
+.dock.dockReveal { animation: rvDock 520ms var(--rv-ease-out) both; }
+.dockReveal .groupLabel { animation: rvFade 400ms var(--rv-ease-out) 200ms both; }
+.dockReveal .thumb { animation: rvIn 420ms var(--rv-ease-out) calc(240ms + var(--rv-i, 0) * 45ms) both; }
 
 /* Music: the hidden frame that plays it, and its one control (mute and volume). */
 .musicFrame { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; pointer-events: none; }
@@ -822,6 +870,8 @@ a { color: var(--rv-gold); }
 @keyframes rvPart { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes rvRowIn { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
 @keyframes rvGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes rvDock { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes rvIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .hero.enter > *, .spotIn, .spotRow > *, .monthBar, .spot.spotEnter { animation: none; }
+  .hero.enter > *, .spotIn, .spotRow > *, .monthBar, .spot.spotEnter, .dockReveal, .dockReveal .groupLabel, .dockReveal .thumb { animation: none; }
 }
