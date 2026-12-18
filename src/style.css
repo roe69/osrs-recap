@@ -677,9 +677,11 @@ a { color: var(--rv-gold); }
   position: relative;
   width: 6rem;
   overflow: hidden;
-  background: rgba(201, 166, 107, 0.14);
-  color: var(--rv-gold);
 }
+/* Replay and New recap: one style, gold glyph, a hairline between them. */
+.runs .timer, .runs .newRecap { padding: 0 0.75rem; color: var(--rv-parchment); }
+.runs svg { color: var(--rv-gold); }
+.barSep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--rv-line); }
 .timerFill {
   position: absolute;
   inset: auto 0 0;
@@ -689,8 +691,6 @@ a { color: var(--rv-gold); }
   transform-origin: left center;
   transition: transform 100ms linear;
 }
-.deskBarPart .barText { padding: 0 0.75rem; color: var(--rv-grey); }
-.deskBarPart .barText:hover { color: var(--rv-parchment); }
 
 /* The card's picker in the bar: flat like the bar's buttons, its list opening upward over the stage. */
 .deskBarPart.vary[hidden] { display: none; }
@@ -915,7 +915,7 @@ a { color: var(--rv-gold); }
   .deskBarPart button { gap: 4px; }
   .position { min-width: 4ch; }
   .actions .timer { width: 4.75rem; }
-  .deskBarPart .barText { padding: 0 0.5rem; }
+  .runs .timer, .runs .newRecap { padding: 0 0.5rem; }
   .vary .dd { min-width: 0; max-width: 9rem; }
   .vary .dd-button { padding: 0 6px; }
   .deskBarPart.musicPart { padding-right: 6px; }

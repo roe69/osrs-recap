@@ -29,6 +29,7 @@ const ICON = {
   play: () => svg('M4.5 2.8v10.4L13 8z'),
   grid: () => svg('M2 2h5v5H2zm7 0h5v5H9zM2 9h5v5H2zm7 0h5v5H9z'),
   replay: () => svg('M8 3a5 5 0 1 0 4.9 6h-1.6A3.5 3.5 0 1 1 8 4.5c1 0 1.8.4 2.5 1L8.5 7.5H13V3l-1.4 1.4A5 5 0 0 0 8 3z'),
+  plus: () => svg('M7.25 2.5h1.5v4.75h4.75v1.5H8.75v4.75h-1.5V8.75H2.5v-1.5h4.75z'),
 };
 
 /** "12,345" / "1.2M": counts the number up to its value; the final text stays laid out under it. */
@@ -405,9 +406,16 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   const bar = h(
     'div',
     'deskBar',
-    h('div', { class: 'deskBarPart actions', role: 'group', 'aria-label': 'Recap playback' }, cardPrev, position, cardNext, playBtn, browseBtn),
+    h('div', { class: 'deskBarPart actions', role: 'group', 'aria-label': 'Cards' }, cardPrev, position, cardNext, browseBtn),
     varyBox,
-    h('div', 'deskBarPart', h('button', { type: 'button', class: 'barText', onclick: () => onNew() }, 'New recap')),
+    // Replay (the timer while the story plays) and New recap: one box, a hairline between them.
+    h(
+      'div',
+      { class: 'deskBarPart actions runs', role: 'group', 'aria-label': 'Recap playback' },
+      playBtn,
+      h('span', { class: 'barSep', 'aria-hidden': 'true' }),
+      h('button', { type: 'button', class: 'newRecap', 'aria-label': 'New recap', title: 'New recap', onclick: () => onNew() }, ICON.plus(), 'New recap'),
+    ),
     musicPart,
   );
   const scene = h('div', stage ? 'scene' : 'scene statsOnly', story, dock, busyPill, info, bar);
