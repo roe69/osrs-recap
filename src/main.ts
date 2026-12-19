@@ -42,7 +42,6 @@ type Target = { kind: 'player'; name: string } | { kind: 'group'; id: number; na
 
 const SOURCE_KEY = 'recap.source';
 const NAME_KEY = 'recap.name';
-const KIND_KEY = 'recap.kind';
 const GROUP_KEY = 'recap.group';
 const FIRST_YEAR = 2020;
 const RSN = /^[A-Za-z0-9 _-]{1,12}$/;
@@ -107,7 +106,8 @@ function showForm(prefill: Prefill = {}): void {
   const now = new Date().getUTCFullYear();
   let source: SourceId = prefill.source ?? ((localStorage.getItem(SOURCE_KEY) as SourceId) || 'wom');
   if (!SOURCES.some((s) => s.id === source)) source = 'wom';
-  let kind: Kind = prefill.kind ?? (localStorage.getItem(KIND_KEY) === 'group' ? 'group' : 'player');
+  // A page load opens on Player; New recap and a failed recap's retry reopen on the recap's own kind.
+  let kind: Kind = prefill.kind ?? 'player';
   if (kind === 'group' && !sourceOf(source).group) source = 'wom';
   const text = { player: prefill.name ?? localStorage.getItem(NAME_KEY) ?? '', group: prefill.group ?? localStorage.getItem(GROUP_KEY) ?? '' };
 
@@ -151,7 +151,6 @@ function showForm(prefill: Prefill = {}): void {
   paint();
 
   const startGroup = (id: number, gname: string | null, typed: string) => {
-    localStorage.setItem(KIND_KEY, 'group');
     localStorage.setItem(GROUP_KEY, typed);
     localStorage.setItem(SOURCE_KEY, source);
     void start({ kind: 'group', id, name: gname }, source, Number(year.value()));
@@ -226,7 +225,6 @@ function showForm(prefill: Prefill = {}): void {
           name.focus();
           return;
         }
-        localStorage.setItem(KIND_KEY, 'player');
         localStorage.setItem(NAME_KEY, n);
         localStorage.setItem(SOURCE_KEY, source);
         void start({ kind: 'player', name: n }, source, Number(year.value()));

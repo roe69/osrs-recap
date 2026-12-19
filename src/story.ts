@@ -379,6 +379,11 @@ export interface Story {
   refresh(): void;
 }
 
+/** A watched recap drops its link from the address bar, so a reload opens the form, not the recap again. */
+function clearUrl(): void {
+  if (location.search) history.replaceState(null, '', location.pathname);
+}
+
 export function playStory({ host, recap, stage, waiting: wait, onNew, music = null, seenKey = null, summaryLead }: StoryOpts): Story {
   let waiting = wait;
   const { cards, outfit, seed } = recap;
@@ -386,6 +391,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   let held = false;
   // Browsing (not a first viewing): the strip of cards is up and nothing moves on to another card by itself.
   let browsing = readSeen(seenKey);
+  if (browsing) clearUrl();
   let busy = false;
   let elapsed = 0;
   let viewAt = -1;
@@ -690,6 +696,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (!browsing) dock.classList.add('dockReveal');
     browsing = true;
     held = false;
+    clearUrl();
     if (seenKey) {
       try {
         localStorage.setItem(seenKey, '1');
