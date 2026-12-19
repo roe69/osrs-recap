@@ -4,7 +4,7 @@ import { ACTIVITIES, BOSSES, SKILL_KIND, SKILL_SLOT, SLOT_GEAR, bossName } from 
 import { dayText, full, hours, MONTHS, short } from './dom';
 import { skillName, SKILLS, type YearData } from './model';
 import {
-  cardRand, DRAKAN_MS, outfitFor, sceneFor, sceneMs, seeded, shuffled, SKILL_BOSS_KINDS, type Outfit, type SceneInput,
+  cardRand, outfitFor, sceneFor, sceneMs, seeded, shuffled, SKILL_BOSS_KINDS, type Outfit, type SceneInput,
   type SceneRotation, type SceneSet,
 } from './scenes/scenes.js';
 
@@ -39,7 +39,7 @@ export interface Card {
   /** A boss list: one view per row, the stage fights each row's boss in turn. */
   rows?: { slot: string | null; view: View }[];
   views: View[];
-  /** Ms per view (else an even share of the card). */
+  /** Ms per view (set by timeCards from each view's reading time). */
   viewMs?: number[];
   /** The skilling bosses: the views follow the scene rotation, one per place. */
   rotNav?: boolean;
@@ -59,15 +59,19 @@ export interface Recap {
   bossChoices: { slot: string; name: string }[];
 }
 
-// Card time: its views, or its scene's whole play where that is longer, never over the cap (a long loop is cut).
+// Card time: the time to read its views; a card whose scene is a rotation plays each scene once, so it lasts at least
+// the rotation (never over the cap). A single looping scene (a fight, the year's fire) is cut when the reading ends.
 const SCENE_HOLD_MAX = 25000;
-const SCENE_HOLD_MAX_ID: Record<string, number> = { month: 30000, skillbosses: 40000, xp: 30000, year: 17000 };
-// A fight behind a stat card: about two passes of the stat views, not the whole 24 s loop.
-const DECOR_MS = 16000;
-const ROTATION_SLACK_MS = 1000;
-const VIEW_MS = 7000;
+const SCENE_HOLD_MAX_ID: Record<string, number> = { month: 30000, skillbosses: 40000, xp: 30000 };
+const CARD_MIN_MS = 7000;
+// Reading a view: a base for its label, then a share per figure or list line.
+const READ_BASE_MS = 1500;
+const READ_TILE_MS = 1100;
+const READ_LINE_MS = 1200;
+const READ_MIN_MS = 4000;
+const CHART_MS = 7000;
 /** A boss list's time on each row (the swap to its boss included). */
-export const ROW_MS = 7000;
+export const ROW_MS = 6000;
 const TOP_N = 5;
 const RING_MAX = 24;
 const RING_MIN = 9;
@@ -79,10 +83,20 @@ const GUESTS = [
 /** A card's scene set is a rotation (one scene after another). */
 export const isRotation = (s: SceneSet | null): s is SceneRotation => !!s && Array.isArray((s as SceneRotation).rotate);
 
-function playLength(id: string, input: SceneInput, seed: number): number {
-  const set = sceneFor(input, undefined, seed);
-  const slack = isRotation(set) && set.cardTimes ? set.rotate.length * ROTATION_SLACK_MS : 0;
-  return Math.min(SCENE_HOLD_MAX_ID[id] ?? SCENE_HOLD_MAX, sceneMs(set) + slack);
+/** A card-paced rotation (the skilling bosses) plays each scene once and stays on its last. */
+export const playedOnce = (r: { set: SceneRotation; i: number }): boolean =>
+  !!r.set.cardTimes && r.i % r.set.rotate.length === r.set.rotate.length - 1;
+
+/** The panel view for a rotation's scene: one view per boss kind, a boss with two scenes keeps its view on both. */
+export const kindView = (set: SceneRotation, turn: number): number =>
+  set.kinds ? new Set(set.kinds.slice(0, turn + 1)).size - 1 : turn;
+
+/** How long one view needs on screen to be read. */
+export function readMs(v: View): number {
+  if (v.kind === 'tiles') return Math.max(READ_MIN_MS, READ_BASE_MS + READ_TILE_MS * v.items.length);
+  if (v.kind === 'list') return Math.max(READ_MIN_MS, READ_BASE_MS + READ_LINE_MS * v.items.length);
+  if (v.kind === 'row') return ROW_MS;
+  return CHART_MS;
 }
 
 interface BossRow {
@@ -221,7 +235,6 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
           } as View]
         : []),
     ],
-    viewMs: [10000, 7000],
     scene: { id: 'year', empty: true },
   });
 
@@ -246,7 +259,6 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
           ].filter(Boolean) as Tile[],
         },
       ],
-      viewMs: [9000, 8000],
       scene: { id: 'top-boss' },
     });
   }
@@ -273,7 +285,6 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
         { kind: 'tiles', items },
         ...(activeMonths >= 2 ? [{ kind: 'bars', label: 'XP gained per month', values: d.monthly, mark: busiest, fmt: 'xp' } as View] : []),
       ],
-      viewMs: activeMonths >= 2 ? [DRAKAN_MS / 2, DRAKAN_MS / 2] : undefined,
       scene: { id: 'month', empty: true },
     });
   }
@@ -315,7 +326,6 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
             } as View]
           : []),
       ],
-      viewMs: byEhp.length ? [11000, 10000, 9000] : [15000, 15000],
       scene: { id: 'xp', empty: true },
     });
   }
@@ -508,11 +518,14 @@ export function timeCards(cards: Omit<Card, 'ms'>[], ring: string[], seed: numbe
   assignBosses(cards, ring, seed);
   return cards.map((c) => {
     if (c.rows) return { ...c, ms: c.rows.length * ROW_MS };
+    const reads = c.viewMs ?? c.views.map(readMs);
+    const read = reads.reduce((a, b) => a + b, 0);
     const input: SceneInput = { ...c.scene, ...(c.boss ? { slot: c.boss } : {}) };
-    const scene = c.id === 'summary' ? 30000 : playLength(c.scene.id, input, seed);
-    const play = c.empty ? scene : Math.min(DECOR_MS, scene);
-    const read = c.viewMs ? c.viewMs.reduce((a, b) => a + b, 0) : c.views.length * VIEW_MS;
-    return { ...c, ms: c.rotNav ? play : Math.max(read, play) };
+    const set = c.id === 'summary' ? null : sceneFor(input, undefined, seed);
+    const play = isRotation(set) ? Math.min(SCENE_HOLD_MAX_ID[c.scene.id] ?? SCENE_HOLD_MAX, sceneMs(set)) : 0;
+    const ms = c.id === 'summary' ? 30000 : c.rotNav ? play : Math.max(CARD_MIN_MS, read, play);
+    // Each view keeps its share of the reading time, stretched over a longer card.
+    return { ...c, ms, viewMs: reads.map((r) => (r * ms) / Math.max(1, read)) };
   });
 }
 

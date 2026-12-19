@@ -76,7 +76,6 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
       { kind: 'tiles', items: first },
       ...(second.length ? [{ kind: 'tiles', label: sourceName, items: second } as View] : []),
     ],
-    viewMs: second.length ? [10000, 7000] : undefined,
     scene: { id: 'year', empty: true },
   });
 

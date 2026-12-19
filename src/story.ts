@@ -1,6 +1,6 @@
 // The recap's story: one card at a time over the stage, each card's stat panel stepping through its views while its
 // scene plays. The card's clock stands still while the stage is loading a swap (sim:loading) or the reader holds it.
-import { isRotation, ROW_MS, type Card, type Recap, type Tile, type View } from './cards';
+import { isRotation, kindView, playedOnce, ROW_MS, type Card, type Recap, type Tile, type View } from './cards';
 import { full, h, MONTHS, short } from './dom';
 import { dropdown } from './dropdown';
 import { hideTip, tips } from './tip';
@@ -11,7 +11,7 @@ import type { Stage } from './stage';
 
 const TICK_MS = 100;
 const COUNT_DELAY_MS = 150;
-const COUNT_MS = 900;
+const COUNT_MS = 700;
 
 const svg = (d: string) => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -254,7 +254,6 @@ interface Rotation {
   acc: number;
   lap: number;
 }
-
 export interface StoryOpts {
   host: HTMLElement;
   recap: Recap;
@@ -492,7 +491,8 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   function showView(i: number, enter: boolean): void {
     const c = card();
     const views = viewsOf(c);
-    const v = views[Math.max(0, Math.min(views.length - 1, i))];
+    const vi = c.rotNav && rot ? kindView(rot.set, i) : i;
+    const v = views[Math.max(0, Math.min(views.length - 1, vi))];
     viewAt = i;
     hideTip();
     spot.replaceChildren(...(v ? [spotStep(v, true, summaryLead?.() ?? null)] : []), spotFill);
@@ -858,7 +858,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     // A rotation keeps turning while the card is held (a reader watching it would otherwise see one scene).
     if (c.id === 'summary' && bossPick) {
       if (bossPick === 'all' && bossDeck.length > 1 && (bossAcc += dt) >= bossHold()) turnBoss();
-    } else if (rot && rot.set.rotate.length > 1 && !(c.id === 'summary' && pinned !== null)) {
+    } else if (rot && rot.set.rotate.length > 1 && !(c.id === 'summary' && pinned !== null) && !playedOnce(rot)) {
       rot.acc += dt;
       const n = rot.set.rotate.length;
       const ms = rot.set.times?.[rot.i % n] ?? rot.set.every;
