@@ -83,6 +83,18 @@
       .noscript { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #efe1bf; font: 16px/1.5 sans-serif; }
       .noscript a { color: #c9a66b; }
     </style>
+    <script>
+      // A page cached from before a deploy names asset files the site no longer has (a blank page):
+      // reload once for the new page, at most once a minute so a real outage does not loop.
+      addEventListener('error', function (e) {
+        var url = String((e.target && (e.target.src || e.target.href)) || '');
+        if (url.indexOf('/assets/') < 0) return;
+        var last = Number(sessionStorage.getItem('recap.assetReload') || 0);
+        if (Date.now() - last < 60000) return;
+        sessionStorage.setItem('recap.assetReload', String(Date.now()));
+        location.reload();
+      }, true);
+    </script>
   </head>
   <body>
     <main id="app">
