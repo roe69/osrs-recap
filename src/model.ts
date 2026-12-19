@@ -86,7 +86,7 @@ export interface Gainer {
   value: number;
 }
 
-/** A metric gained by a whole group in the year: the sum, how many members gained any, the top gainers. */
+/** A metric gained by a whole group in the year: the sum, how many members gained any, every one who gained, most first. */
 export interface GroupGain {
   total: number;
   active: number;

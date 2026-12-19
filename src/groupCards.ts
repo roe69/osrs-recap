@@ -8,7 +8,8 @@ import { dayText, full, hours, short } from './dom';
 import { keyOf, type Gainer, type GroupYear } from './model';
 import { cardRand, outfitFor, shuffled, SKILL_BOSS_KINDS } from './scenes/scenes.js';
 
-const LIST = 4;
+/** Top bossers fought on stage, one row each; the rest are listed on the MVP card. */
+const BOSSER_ROWS = 5;
 const pct = (part: number, whole: number) => `${Math.round((part / Math.max(1e-9, whole)) * 100)}%`;
 
 const TYPE_NAME: Record<string, string> = {
@@ -30,7 +31,7 @@ function scoreText(metric: string, v: number): string {
 const gainList = (label: string, top: Gainer[], fmt: (v: number) => string): View => ({
   kind: 'list',
   label,
-  items: top.slice(0, 5).map((g, i) => ({ label: `${i + 1}. ${g.name}`, value: fmt(g.value) })),
+  items: top.map((g, i) => ({ label: `${i + 1}. ${g.name}`, value: fmt(g.value) })),
 });
 
 export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number): Recap {
@@ -98,6 +99,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
         },
         gainList('Most XP gained', g.xp.top, short),
         ...(g.ehp?.top.length ? [gainList('Most efficient hours of play', g.ehp.top, (v) => `${hours(v)} h`)] : []),
+        ...(bossers.length > BOSSER_ROWS ? [gainList('Most efficient hours of bossing', bossers, (v) => `${ehbText(v)} EHB`)] : []),
       ],
       scene: { id: 'xp', empty: true },
     });
@@ -113,7 +115,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
       title: 'Top bossers',
       empty: false,
       boss: null,
-      rows: bossers.slice(0, 5).map((b, i) => ({
+      rows: bossers.slice(0, BOSSER_ROWS).map((b, i) => ({
         slot: fights[i % fights.length] ?? null,
         view: { kind: 'row', label: `${hours(total)} efficient hours of bossing`, i, name: b.name, value: `${ehbText(b.value)} EHB`, meta: `${pct(b.value, total)} of the group's EHB` },
       })),
@@ -136,8 +138,8 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
       views.push({ kind: 'tiles', label: 'Account types', items: types.slice(0, 4).map(([t, n]) => ({ label: typeName(t), value: full(n), note: pct(n, g.members) })) });
     }
     if (counts.length) views.push({ kind: 'tiles', items: counts.slice(0, 4) });
-    if (joined.length) views.push({ kind: 'list', label: g.joined?.all ? 'New this year' : 'Latest to join', items: joined.slice(0, LIST).map((j) => ({ label: j.name, value: dayText(j.date) })) });
-    if (names.length) views.push({ kind: 'list', label: g.names?.all ? 'Name changes' : 'Latest name changes', items: names.slice(0, LIST).map((n) => ({ label: `${n.from} to ${n.to}`, value: dayText(n.date) })) });
+    if (joined.length) views.push({ kind: 'list', label: g.joined?.all ? 'New this year' : 'Latest to join', items: joined.map((j) => ({ label: j.name, value: dayText(j.date) })) });
+    if (names.length) views.push({ kind: 'list', label: g.names?.all ? 'Name changes' : 'Latest name changes', items: names.map((n) => ({ label: `${n.from} to ${n.to}`, value: dayText(n.date) })) });
     if (views.length) {
       const kinds = shuffled(SKILL_BOSS_KINDS.map(([, k]) => k), cardRand(seed, 'members', 'kinds')).slice(0, 2);
       cards.push({
@@ -162,8 +164,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
       empty: false,
       boss: null,
       views: [
-        { kind: 'list', label: g.achievements?.all ? 'Latest' : 'This year, newest first', items: ach.slice(0, LIST).map(item) },
-        ...(ach.length > LIST ? [{ kind: 'list', label: 'Before that', items: ach.slice(LIST, LIST * 2).map(item) } as View] : []),
+        { kind: 'list', label: g.achievements?.all ? 'Latest' : 'This year, newest first', items: ach.map(item) },
       ],
       scene: { id: 'top-boss' },
     });
@@ -179,7 +180,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
       empty: false,
       boss: null,
       views: [
-        { kind: 'list', label: 'Held this year', items: comps.slice(0, LIST).map((c) => ({ label: c.title, value: dayText(c.start) })) },
+        { kind: 'list', label: 'Held this year', items: comps.map((c) => ({ label: c.title, value: dayText(c.start) })) },
         ...(tops.length
           ? [{
               kind: 'list',
@@ -188,7 +189,7 @@ export function buildGroupRecap(g: GroupYear, sourceName: string, seed: number):
             } as View]
           : []),
         ...(g.bosses.length
-          ? [{ kind: 'list', label: 'Bosses competed on', items: g.bosses.slice(0, LIST).map((k, i) => ({ label: `${i + 1}. ${bossName(k)}`, value: '' })) } as View]
+          ? [{ kind: 'list', label: 'Bosses competed on', items: g.bosses.map((k, i) => ({ label: `${i + 1}. ${bossName(k)}`, value: '' })) } as View]
           : []),
       ],
       scene: { id: 'top-boss' },

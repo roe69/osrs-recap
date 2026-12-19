@@ -155,6 +155,18 @@ describe('parseWomGroup', () => {
     expect(bare.cards.map((c) => c.id)).toEqual(['year', 'members', 'summary']);
     expect(bare.ring.length).toBeGreaterThan(0);
   });
+  it('lists every competition and gainer, its reading time that of the lines in view', () => {
+    const raw = womRaw();
+    raw.competitions = Array.from({ length: 78 }, (_, i) => ({ id: 100 + i, title: `C${i}`, metric: 'slayer', startsAt: '2026-03-01T00:00:00Z', endsAt: '2026-03-08T00:00:00Z' })) as typeof raw.competitions;
+    raw.xp = Array.from({ length: 30 }, (_, i) => ({ player: player(`P${i}`), data: { gained: 1000 * (i + 1) } }));
+    const r = buildGroupRecap(parseWomGroup(145, 'Clan', 2026, raw), 'Wise Old Man', 1);
+    const comps = r.cards.find((c) => c.id === 'competitions')!;
+    const held = comps.views[0]!;
+    expect(held.kind === 'list' && held.items.length).toBe(78);
+    expect(comps.ms).toBeLessThan(30000);
+    const mvp = r.cards.find((c) => c.id === 'mvp')!.views[1]!;
+    expect(mvp.kind === 'list' && mvp.items.length).toBe(30);
+  });
 });
 
 describe('tableTop', () => {

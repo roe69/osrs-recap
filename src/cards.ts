@@ -69,6 +69,8 @@ const READ_BASE_MS = 1500;
 const READ_TILE_MS = 1100;
 const READ_LINE_MS = 1200;
 const READ_MIN_MS = 4000;
+/** A list panel shows this many lines (style.css .spotList); the rest scroll inside it and add no reading time. */
+export const LIST_ROWS = 4;
 const CHART_MS = 7000;
 /** A boss list's time on each row (the swap to its boss included). */
 export const ROW_MS = 6000;
@@ -94,7 +96,7 @@ export const kindView = (set: SceneRotation, turn: number): number =>
 /** How long one view needs on screen to be read. */
 export function readMs(v: View): number {
   if (v.kind === 'tiles') return Math.max(READ_MIN_MS, READ_BASE_MS + READ_TILE_MS * v.items.length);
-  if (v.kind === 'list') return Math.max(READ_MIN_MS, READ_BASE_MS + READ_LINE_MS * v.items.length);
+  if (v.kind === 'list') return Math.max(READ_MIN_MS, READ_BASE_MS + READ_LINE_MS * Math.min(LIST_ROWS, v.items.length));
   if (v.kind === 'row') return ROW_MS;
   return CHART_MS;
 }
@@ -325,6 +327,9 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
               items: byEhp.map((s) => ({ label: skillName(s.key), value: `${hours(s.ehp!)} h`, note: `${Math.round((s.ehp! / Math.max(0.01, d.ehp)) * 100)}%` })),
             } as View]
           : []),
+        ...(skills.length > topSkills.length
+          ? [{ kind: 'list', label: 'Every skill trained', items: skills.map((s) => ({ label: skillName(s.key), value: short(s.gained) })) } as View]
+          : []),
       ],
       scene: { id: 'xp', empty: true },
     });
@@ -393,8 +398,7 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
     const rank = (p: string) => ['day', 'week', 'month', 'year'].indexOf(p);
     const others = recs
       .filter((r) => r.metric !== 'overall')
-      .sort((a, b) => rank(a.period) - rank(b.period) || b.date.getTime() - a.date.getTime())
-      .slice(0, 4);
+      .sort((a, b) => rank(a.period) - rank(b.period) || b.date.getTime() - a.date.getTime());
     cards.push({
       id: 'records',
       eyebrow: 'Personal bests',
@@ -421,8 +425,7 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
   const logs = d.activities.collections_logged?.gained ?? 0;
   const others = Object.entries(d.activities)
     .filter(([k, g]) => !k.startsWith('clue_scrolls') && k !== 'collections_logged' && g.gained > 0 && ACTIVITIES[k])
-    .sort((a, b) => b[1].gained - a[1].gained)
-    .slice(0, 4);
+    .sort((a, b) => b[1].gained - a[1].gained);
   if (clues > 0 || others.length || logs > 0) {
     const views: View[] = [];
     if (clues > 0) views.push({ kind: 'tiles', label: plural(clues, 'clue') + ' completed', items: tiers.map((x) => ({ label: x.t, value: full(x.n) })) });
@@ -431,11 +434,12 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
         kind: 'tiles',
         label: 'Minigames and the log',
         items: [
-          ...others.map(([k, g]) => ({ label: ACTIVITIES[k]!, value: `+${full(g.gained)}` })),
+          ...others.slice(0, 4).map(([k, g]) => ({ label: ACTIVITIES[k]!, value: `+${full(g.gained)}` })),
           ...(logs > 0 ? [{ label: 'Collection log', value: `+${full(logs)}`, note: 'new slots' }] : []),
         ],
       });
     }
+    if (others.length > 4) views.push({ kind: 'list', label: 'Every minigame', items: others.map(([k, g]) => ({ label: ACTIVITIES[k]!, value: `+${full(g.gained)}` })) });
     cards.push({
       id: 'clues',
       eyebrow: 'Clues and minigames',
@@ -457,8 +461,7 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
       empty: false,
       boss: null,
       views: [
-        { kind: 'list', label: 'Latest', items: ach.slice(0, 4).map((a) => ({ label: a.name, value: dayText(a.date) })) },
-        ...(ach.length > 4 ? [{ kind: 'list', label: 'Before that', items: ach.slice(4, 8).map((a) => ({ label: a.name, value: dayText(a.date) })) } as View] : []),
+        { kind: 'list', label: 'Latest', items: ach.map((a) => ({ label: a.name, value: dayText(a.date) })) },
       ],
       scene: { id: 'top-boss' },
     });
@@ -476,10 +479,10 @@ export function buildRecap(d: YearData, sourceName: string, seed: number): Recap
       boss: null,
       views: [
         ...(comps.length
-          ? [{ kind: 'list', label: 'Taken part in', items: comps.slice(0, 4).map((c) => ({ label: c.title, value: dayText(c.start) })) } as View]
+          ? [{ kind: 'list', label: 'Taken part in', items: comps.map((c) => ({ label: c.title, value: dayText(c.start) })) } as View]
           : []),
         ...(names.length
-          ? [{ kind: 'list', label: 'Name changes', items: names.slice(0, 4).map((n) => ({ label: `${n.from} to ${n.to}`, value: dayText(n.date) })) } as View]
+          ? [{ kind: 'list', label: 'Name changes', items: names.map((n) => ({ label: `${n.from} to ${n.to}`, value: dayText(n.date) })) } as View]
           : []),
       ],
       scene: { id: 'top-boss' },
@@ -539,7 +542,6 @@ export function bossChoices(rows: { slot: string | null; name: string }[], ring:
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
-
 /**
  * A decorative card's boss (clues, milestones): its own seeded draw from the ring, never the player's #1 while three
  * others are left, never the boss of the card before or after.

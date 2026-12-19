@@ -203,7 +203,6 @@ export function parseWom(name: string, year: number, gained: Obj, x: WomExtra = 
 export const PAGE = 50;
 /** The latest finished competitions of the year whose table is asked for its top (one call each). */
 export const WINNERS = 3;
-const TOP = 5;
 
 export interface WomGroupHit {
   id: number;
@@ -312,7 +311,7 @@ function groupGain(rows: Obj[] | undefined): GroupGain | null {
     .filter((r) => r.name);
   const total = all.reduce((t, r) => t + r.value, 0);
   if (total <= 0) return null;
-  const top = all.filter((r) => r.value > 0).sort((a, b) => b.value - a.value).slice(0, TOP);
+  const top = all.filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
   return { total, active: all.filter((r) => r.value > 0).length, top };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRotation, kindView, playedOnce, readMs, timeCards, type Card } from './cards';
+import { isRotation, kindView, LIST_ROWS, playedOnce, readMs, timeCards, type Card } from './cards';
 import { sceneFor, sceneMs } from './scenes/scenes.js';
 
 const skillCard = (kind: string): Omit<Card, 'ms'> => ({
@@ -40,6 +40,11 @@ describe('card pace', () => {
     expect(tiles(4)).toBeGreaterThan(tiles(3));
     expect(tiles(4)).toBeLessThanOrEqual(6000);
     expect(tiles(1)).toBe(tiles(2));
+  });
+  it('reads a long list for its lines in view only', () => {
+    const list = (k: number) => readMs({ kind: 'list', label: 'x', items: Array.from({ length: k }, () => ({ label: 'a', value: '1' })) });
+    expect(list(78)).toBe(list(LIST_ROWS));
+    expect(list(LIST_ROWS)).toBeGreaterThan(list(LIST_ROWS - 1));
   });
   it('cuts a decorative fight when the reading ends', () => {
     const [c] = timeCards(

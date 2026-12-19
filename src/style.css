@@ -564,15 +564,32 @@ a { color: var(--rv-gold); }
    rows, left on narrow ones). */
 .countShown { position: absolute; inset: 0; }
 
-/* A short list in the panel (milestones). */
-.spotList { width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+/* A list in the panel: four lines (LIST_ROWS in cards.ts) high, the rest scroll inside it. */
+.spotList {
+  width: 100%;
+  max-height: calc(4 * (1lh + 6px) - 1px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 16px;
+  list-style: none;
+  text-align: left;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rv-line) transparent;
+}
+.spotList[tabindex] li { padding-right: 6px; }
+.spotList:focus-visible { outline: 2px solid var(--rv-gold); outline-offset: 2px; }
+.spotList::-webkit-scrollbar { width: 8px; }
+.spotList::-webkit-scrollbar-track { background: transparent; }
+.spotList::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: var(--rv-line) padding-box; }
+.spotList::-webkit-scrollbar-thumb:hover { background-color: var(--rv-gold); }
 .spotList li {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
   padding: 3px 0 2px;
   border-top: 1px solid rgba(201, 166, 107, 0.14);
-  font-size: 16px;
   text-shadow: var(--rv-drop);
 }
 .spotList li:first-child { border-top: 0; }
