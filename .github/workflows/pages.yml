@@ -1,0 +1,45 @@
+name: Pages
+
+# Builds the recap and publishes it to GitHub Pages (Settings, Pages, Source: GitHub Actions). The boss
+# stage is the simulator's own Pages site, loaded from ../osrs-boss-simulator/ on the same origin.
+# Optional repository variable COUNTER_URL: base URL of the recap counter (VITE_COUNTER_URL); unset, no counter.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Main of this repository only: forks never reach this runner.
+    if: github.repository == 'roe69/osrs-recap' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux-build]
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_COUNTER_URL: ${{ vars.COUNTER_URL }}
+      - run: touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
