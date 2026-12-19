@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Source of the favicon PNGs: a replay loop in the recap's colours (style.css --rv-bg, --rv-gold, --rv-parchment). -->
+  <!-- Source of the favicon PNGs: a replay loop in the recap's colours (style.css rv-bg, rv-gold, rv-parchment). -->
   <rect x="3" y="3" width="58" height="58" rx="14" fill="#1c1010"/>
   <path d="M40 19.0A15 15 0 1 1 25.5 18.4" fill="none" stroke="#c9a66b" stroke-width="4.2" stroke-linecap="round"/>
   <path d="M31.5 14.6L23.6 23.4L20.4 12.9Z" fill="#c9a66b" stroke="#c9a66b" stroke-width="1.6" stroke-linejoin="round"/>
