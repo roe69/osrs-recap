@@ -737,6 +737,9 @@ export const BOSS_GEAR = {
 		S('melee', 'max', I.scythe, { head: I.slayerHelm }),
 		S('melee', 'mid', I.soulreaper, { kit: ['max'], head: I.slayerHelm }),
 		S('melee', 'low', [I.tentacle, I.fang, I.whip], { head: I.slayerHelm }),
+		// The ranged switch table: for Dawn (phases 1 and 3), who melee cannot reach.
+		S('ranged', 'max', I.blowpipe, { head: I.slayerHelm }),
+		S('ranged', 'mid', I.bowfa, { kit: ['crystal'], head: I.slayerHelm }),
 	],
 	// Hespori: no gear table (a farming boss); melee as players bring to it.
 	'npc:8583': [S('melee', 'mid', [I.whip, I.tentacle]), S('melee', 'max', I.scythe)],

@@ -5,7 +5,7 @@
 // Volleys every 5 ticks: a magic (14806, 4228 on him, 4229) or ranged (4231, 4232) shot at the player from his middle
 // tile, 30 -> 95 cycles (125 from 5+ tiles out), landing 3 (or 4) ticks on, read against the protection prayer then;
 // a style mostly kept (209 of 272), the last of a run on 14807. A corner set: seven charges (14809) 2 ticks apart, each
-// a crack line of 8 tiles from his footprint into the room (the far tile's start graphic 60 cycles on, the rest 61,
+// a crack line of 8 tiles from his footprint into the room (4260 on him at each charge + 5) (the far tile's start graphic 60 cycles on, the rest 61,
 // 62 ... inward, the end graphics at charge + 5); a player on the line at the end of charge + 4 blocks it (3-5),
 // else it heals him 8. The explosion (14811, 4261 on him) at the first charge + 18: the floor 1-2 tiles round his
 // footprint (4262-4265, ring 2 two cycles late) a tick on, 25-35 on whoever stood within 2 at the end of its tick;
@@ -15,8 +15,11 @@
 // orb (4235, 4307 on the player) per 16 of his meter (8 a line nobody blocked), 17-19 each, prayer no help; volleys
 // at expend + 7, + 12. Melee players stand on the lines to block them and step 3+ tiles out for each explosion.
 //
-// Scene tiles, viewed from the south as the room is entered: x = map x - 4127, y = 5671 - map y; his 3 x 3 is x -1..1,
-// y -3..-1, his middle tile (0, -2). Graphics are picked as on the map (the stage turns them with the slot).
+// Scene tiles, viewed from the south as the room is entered: the stage stands him on his P1 spawn (SW 4126,5669, the
+// cross's south arm), so x = map x - 4127, y = 5668 - map y; his 3 x 3 is x -1..1, y -3..-1, his middle tile (0, -2).
+// Both sets play there (the game walks him to a corner or teleports him to the middle; a boss card never moves him),
+// so a line tile past the room's floor (the disc x 4114-4140, y 5660-5686) is left out. Graphics are picked as on
+// the map (the stage turns them with the slot).
 
 import { attackTicks, dodgePath } from '../dodge.js';
 
@@ -38,7 +41,7 @@ const O = {
 		max: 24,
 	},
 	gap: 5,
-	corner: { charges: 7, chargeGap: 2, tiles: 8, delay: 60, decide: 4, explosion: 18, volleys: [3, 8, 13], empty: 18, next: 19 },
+	corner: { charges: 7, chargeGap: 2, tiles: 8, delay: 60, decide: 4, hitIn: 5, explosion: 18, volleys: [3, 8, 13], empty: 18, next: 19 },
 	middle: { sets: 4, gap: 8, tiles: 6, explosion: 6, decideA: 3, decideB: 5, delayB: 60, chargeSpot: 4, expend: 4, volleys: [7, 12], empty: 17 },
 	spot: { charge: 4260, explodeCorner: 4261, floor: 4262 },
 	expend: { proj: 4235, hit: 4307, start: 2, step: 6, near: 39, far: 54, nearReach: 3, land: 18, startHeight: 500, endHeight: 124, slope: 16 },
@@ -64,6 +67,13 @@ const fromFoot = ([x, y]) => Math.max(Math.max(0, Math.abs(x) - 1), y > -1 ? y +
 const inReach = ([x, y]) => (Math.abs(x) <= 1 && (y === 0 || y === -4)) || (Math.abs(x) === 2 && y >= -3 && y <= -1);
 // Map offset from his SW tile -> scene tile.
 const fromSw = (ox, oy) => [-1 + ox, -1 - oy];
+// The room's floor (cache overlays of region 16472): a disc about (4127,5673) = scene (0, -5), rows 13 tiles each side
+// within 6 of its middle row, narrower further out.
+const FLOOR_INSET = [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 7];
+const onFloor = ([x, y]) => {
+	const d = Math.abs(y + 5);
+	return d < FLOOR_INSET.length && Math.abs(x) <= 13 - FLOOR_INSET[d];
+};
 // The crack graphics by line (data.ts crackIds; rot 0 points south / south-west, 1 west / north-west, 2 north /
 // north-east, 3 east / south-east on the map).
 const crackIds = (diagonal, rot) =>
@@ -81,7 +91,8 @@ const cornerLine = (q, s) => {
 	for (let i = 0; i < O.corner.tiles; i++) {
 		const a = s.far[0] + s.step[0] * i;
 		const b = s.far[1] + s.step[1] * i;
-		tiles.push(fromSw(mx ? 2 - a : a, 2 - b));
+		const u = fromSw(mx ? 2 - a : a, 2 - b);
+		if (onFloor(u)) tiles.push(u);
 	}
 	return { tiles, diagonal: !!(s.step[0] && s.step[1]), rot: rotOf(-s.step[0] * (mx ? -1 : 1), s.step[1]) };
 };
@@ -94,7 +105,7 @@ const middleLines = rr => {
 			let dx = far[0] - 1 + step[0] * i;
 			let dy = far[1] - 1 + step[1] * i;
 			for (let k = 0; k < rr; k++) [dx, dy] = [dy, -dx];
-			tiles.push([dx, -2 - dy]);
+			if (onFloor([dx, -2 - dy])) tiles.push([dx, -2 - dy]);
 		}
 		return { tiles, diagonal: true, rot: (rot0 + rr) & 3 };
 	};
@@ -191,7 +202,9 @@ export function ocellusFight(steps, r, o, slot, K) {
 			steps.push({ at: hit, actor: 'boss', hit: { amount: O.meter.line, kind: 'heal' } });
 		}
 	}
-	for (const l of lines) steps.push({ at: l.at, actor: 'boss', seq: O.seq.charge });
+	// One charge seq a charge tick (a middle set's two lines share one); a corner charge sends 4260 on him for its + 5.
+	for (const at of new Set(lines.map(l => l.at)))
+		steps.push({ at, actor: 'boss', seq: O.seq.charge, ...(middle ? {} : { spot: { id: O.spot.charge, height: 0, delay: O.corner.hitIn * 30 } }) });
 	for (const b of blasts) {
 		if (!b.corner) steps.push({ at: b.charge + O.middle.chargeSpot, actor: 'boss', spot: { id: O.spot.charge, height: 0 } });
 		steps.push({ at: b.at, actor: 'boss', seq: O.seq.explode, spot: { id: b.corner ? O.spot.explodeCorner : O.spot.charge, height: 0 } });
