@@ -5,7 +5,7 @@ import { full, h, MONTHS, short } from './dom';
 import { dropdown } from './dropdown';
 import { hideTip, tips } from './tip';
 import { sceneName } from './sceneNames';
-import { SKILL_SLOT, otherBosses } from './bosses';
+import { SKILL_SLOT, otherBosses, pickLabel } from './bosses';
 import { sceneFor, seeded, shuffled, type SceneInput, type SceneRotation } from './scenes/scenes.js';
 import type { Stage } from './stage';
 
@@ -737,7 +737,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (!stage) return;
     const { own, rest } = pickable();
     if (!c.empty && own.length + rest.length > 1) {
-      const choices = [{ value: '', label: 'Boss: as listed' }, ...[...own, ...rest].map((b) => ({ value: b.slot, label: b.name }))];
+      const choices = [{ value: '', label: 'Boss: as listed' }, ...[...own, ...rest].map((b) => ({ value: b.slot, label: pickLabel(b) }))];
       const dd = dropdown('boss-pick', choices, picked.get(c.id) ?? '', (v) => {
         if (v) picked.set(c.id, v);
         else picked.delete(c.id);
@@ -761,7 +761,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
         { value: 'shuffle', label: 'Shuffle' },
         ...(bosses.length > 1 ? [{ value: 'boss:all', label: 'Bosses: all' }] : []),
         ...names.map((n, i) => ({ value: String(i), label: n })),
-        ...(fightCard ? [...own, ...rest] : []).map((b) => ({ value: `boss:${b.slot}`, label: b.name, hint: 'Boss' })),
+        ...(fightCard ? [...own, ...rest] : []).map((b) => ({ value: `boss:${b.slot}`, label: pickLabel(b), hint: 'Boss' })),
       ];
       const now = bossPick ? `boss:${bossPick}` : pinned === null ? 'shuffle' : String(pinned);
       const dd = dropdown('scene-pick', choices, now, (v) => {

@@ -113,6 +113,15 @@ export const SKILL_SLOT: Readonly<Record<string, string>> = Object.fromEntries(
  * Every boss the stage can show that is not in `own` (one per slot, under the first name that uses it, never a
  * skilling boss), by name: the boss pickers' second group after the player's own.
  */
+/** Bosses the tracker names after their place: the picker adds the boss's own name so it can be found. */
+const ALSO_KNOWN: Readonly<Record<string, string>> = { ocellus: 'Ocellus' };
+
+/** A picker label: the tracker's name, plus the boss's own name where they differ. */
+export function pickLabel(b: { slot: string; name: string }): string {
+  const aka = ALSO_KNOWN[b.slot];
+  return aka && !b.name.includes(aka) ? `${b.name} (${aka})` : b.name;
+}
+
 export function otherBosses(own: readonly { slot: string }[]): { slot: string; name: string }[] {
   const out: { slot: string; name: string }[] = [];
   for (const e of Object.values(BOSSES)) {
