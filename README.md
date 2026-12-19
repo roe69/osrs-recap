@@ -3,7 +3,7 @@
 Your Old School RuneScape year in review - an "OSRS Wrapped" for any player or group, read from Wise Old Man or
 CrystalMathLabs, with the bosses fought on a 3D stage.
 
-![The summary card of a player's year: XP, levels, boss kills and top boss over a 3D scene, with the card dock below](docs/screens/recap.webp)
+![A top bosses card: the Corporeal Beast on a 3D stage, with the card dock below](docs/screens/recap.webp)
 
 **Try it: https://roe69.github.io/osrs-recap/** -
 [Architecture](docs/architecture.md) - [Data sources](docs/data-sources.md) - [Development](docs/development.md) -
