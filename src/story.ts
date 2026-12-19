@@ -1,11 +1,11 @@
 // The recap's story: one card at a time over the stage, each card's stat panel stepping through its views while its
 // scene plays. The card's clock stands still while the stage is loading a swap (sim:loading) or the reader holds it.
-import { isRotation, kindView, playedOnce, ROW_MS, type Card, type Recap, type Tile, type View } from './cards';
+import { isRotation, kindView, LIST_ROWS, playedOnce, ROW_MS, type Card, type Recap, type Tile, type View } from './cards';
 import { full, h, MONTHS, short } from './dom';
 import { dropdown } from './dropdown';
 import { hideTip, tips } from './tip';
 import { sceneName } from './sceneNames';
-import { SKILL_SLOT } from './bosses';
+import { SKILL_SLOT, otherBosses } from './bosses';
 import { sceneFor, seeded, shuffled, type SceneInput, type SceneRotation } from './scenes/scenes.js';
 import type { Stage } from './stage';
 
@@ -220,7 +220,8 @@ function spotStep(v: View, run: boolean, lead: Tile | null = null): HTMLElement 
       'div',
       'spotIn spotListIn',
       label(v.label),
-      h('ul', 'spotList', v.items.map((it) => h('li', null, h('span', 'spotListName', it.label), h('span', 'spotListValue', it.value)))),
+      // A longer list scrolls in the panel; it takes the keys while focused (onKey).
+      h('ul', { class: 'spotList', tabindex: v.items.length > LIST_ROWS ? '0' : undefined, 'aria-label': v.label }, v.items.map((it) => h('li', null, h('span', 'spotListName', it.label), h('span', 'spotListValue', it.value)))),
     );
   }
   const value = h('span', `spotRowValue${v.ehb ? ' spotRowKc' : ''}`);
@@ -525,7 +526,14 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   let bossLap = 0;
   // A boss card's scene with another boss: the first boss list, else any fight card.
   const fightCard = cards.find((c) => c.rows && !c.empty) ?? cards.find((c) => !c.empty) ?? null;
+  // "Bosses: all" turns through the player's own bosses on the stage's ring only (never brings one in).
   const summaryBosses = () => (stage && fightCard ? recap.bossChoices.filter((b) => stage.has(b.slot)) : []);
+  // The pickers: the player's own bosses, then every other boss the stage can show (brought in when picked).
+  const others = otherBosses(recap.bossChoices);
+  const pickable = () => {
+    const ok = (b: { slot: string }) => !!stage?.canShow(b.slot);
+    return { own: recap.bossChoices.filter(ok), rest: others.filter(ok) };
+  };
   const bossHold = () => {
     const t = rot?.set.times?.length ? rot.set.times : [rot?.set.every ?? 0];
     const mean = t.reduce((a, b) => a + b, 0) / t.length;
@@ -545,7 +553,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (!stage || !fightCard || !bossPick) return;
     if (bossPick === 'all' && !bossDeck.length) dealBosses();
     const slot = bossPick === 'all' ? bossDeck[bossI % Math.max(1, bossDeck.length)] : bossPick;
-    if (!slot || !stage.has(slot)) return;
+    if (!slot || !stage.canShow(slot)) return;
     target = slot;
     const set = sceneFor(inputOf(fightCard, slot), outfit, seed, showing);
     stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false });
@@ -582,7 +590,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   /** The card's fight against the boss picked for it. */
   function stagePicked(c: Card): void {
     const slot = picked.get(c.id)!;
-    if (!stage?.has(slot)) return;
+    if (!stage?.canShow(slot)) return;
     target = slot;
     const set = sceneFor(inputOf(c, slot), outfit, seed, showing);
     stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false });
@@ -727,8 +735,9 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     varyBox.replaceChildren();
     varyBox.hidden = true;
     if (!stage) return;
-    if (!c.empty && recap.bossChoices.length > 1) {
-      const choices = [{ value: '', label: 'Boss: as listed' }, ...recap.bossChoices.filter((b) => stage.has(b.slot)).map((b) => ({ value: b.slot, label: b.name }))];
+    const { own, rest } = pickable();
+    if (!c.empty && own.length + rest.length > 1) {
+      const choices = [{ value: '', label: 'Boss: as listed' }, ...[...own, ...rest].map((b) => ({ value: b.slot, label: b.name }))];
       const dd = dropdown('boss-pick', choices, picked.get(c.id) ?? '', (v) => {
         if (v) picked.set(c.id, v);
         else picked.delete(c.id);
@@ -740,18 +749,19 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
           target = null;
           stageRow(c, Math.max(0, rowAt));
         } else stageCard(c);
-      }, { up: true, label: 'Boss on stage', split: 1 });
+      }, { up: true, label: 'Boss on stage', split: [1, 1 + own.length] });
       varyBox.append(dd.el);
       varyBox.hidden = false;
-    } else if (c.id === 'summary' && ((rot && rot.set.rotate.length > 1) || summaryBosses().length > 1)) {
-      // Shuffle and "Bosses: all" turn by themselves; then each scene, then each boss, held.
+    } else if (c.id === 'summary' && ((rot && rot.set.rotate.length > 1) || (fightCard && own.length + rest.length > 1))) {
+      // Shuffle and "Bosses: all" turn by themselves; then each scene, then each boss (own, then the rest), held.
       const names = rot ? rot.set.rotate.map((sc, i) => sceneName(sc, i)) : [];
       const bosses = summaryBosses();
+      const lead = bosses.length > 1 ? 2 : 1;
       const choices = [
         { value: 'shuffle', label: 'Shuffle' },
         ...(bosses.length > 1 ? [{ value: 'boss:all', label: 'Bosses: all' }] : []),
         ...names.map((n, i) => ({ value: String(i), label: n })),
-        ...bosses.map((b) => ({ value: `boss:${b.slot}`, label: b.name, hint: 'Boss' })),
+        ...(fightCard ? [...own, ...rest] : []).map((b) => ({ value: `boss:${b.slot}`, label: b.name, hint: 'Boss' })),
       ];
       const now = bossPick ? `boss:${bossPick}` : pinned === null ? 'shuffle' : String(pinned);
       const dd = dropdown('scene-pick', choices, now, (v) => {
@@ -767,7 +777,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
         if (bossPick) stageBoss();
         else if (rot) sendRotation();
         else stageCard(c);
-      }, { up: true, label: 'Scene on stage', split: bosses.length > 1 ? 2 : 1 });
+      }, { up: true, label: 'Scene on stage', split: fightCard && own.length && rest.length ? [lead, lead + names.length + own.length] : lead });
       varyBox.append(dd.el);
       varyBox.hidden = false;
     }
@@ -904,6 +914,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (waiting || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest('.dd'))) return;
+    if (t?.closest('.spotList') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) return;
     if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) step(1);
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) step(-1);
     else if (e.key === 'Home') go(0);

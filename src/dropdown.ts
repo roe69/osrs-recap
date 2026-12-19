@@ -17,8 +17,9 @@ export function dropdown<T extends string>(
   choices: Choice<T>[],
   value: T,
   onChange: (v: T) => void,
-  // split: how many leading choices are a different kind (as listed / shuffle); a hairline follows them.
-  opts: { up?: boolean; label?: string; split?: number } = {},
+  // split: how many leading choices are a different kind (as listed / shuffle); a hairline follows them. A list
+  // splits at each of its indices.
+  opts: { up?: boolean; label?: string; split?: number | number[] } = {},
 ): { el: HTMLElement; value: () => T } {
   let current = value;
   let active = Math.max(0, choices.findIndex((c) => c.value === value));
@@ -33,12 +34,13 @@ export function dropdown<T extends string>(
     h('span', { class: 'dd-chevron', 'aria-hidden': 'true' }),
   );
   const list = h('ul', { class: 'dd-list', role: 'listbox', tabIndex: -1, hidden: true });
+  const splits = ([] as (number | undefined)[]).concat(opts.split);
   const labels = choices.map((c) => h('span', 'dd-label', c.label));
   const items = choices.map((c, i) =>
     h(
       'li',
       {
-        role: 'option', class: i > 0 && i === opts.split ? 'dd-item dd-split' : 'dd-item', id: `${id}-o${i}`,
+        role: 'option', class: i > 0 && splits.includes(i) ? 'dd-item dd-split' : 'dd-item', id: `${id}-o${i}`,
         onmousedown: (e: Event) => e.preventDefault(),
         onclick: () => pick(i),
         onmousemove: () => { if (active !== i) mark(i, false); },

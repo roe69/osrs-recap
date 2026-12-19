@@ -109,6 +109,18 @@ export const SKILL_SLOT: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(SKILL_KIND).flatMap(([k, kind]) => (BOSSES[k]?.slot ? [[BOSSES[k]!.slot!, kind]] : [])),
 );
 
+/**
+ * Every boss the stage can show that is not in `own` (one per slot, under the first name that uses it, never a
+ * skilling boss), by name: the boss pickers' second group after the player's own.
+ */
+export function otherBosses(own: readonly { slot: string }[]): { slot: string; name: string }[] {
+  const out: { slot: string; name: string }[] = [];
+  for (const e of Object.values(BOSSES)) {
+    if (e.slot && !SKILL_SLOT[e.slot] && !own.some((c) => c.slot === e.slot) && !out.some((c) => c.slot === e.slot)) out.push({ slot: e.slot, name: e.name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export const ACTIVITIES: Readonly<Record<string, string>> = {
   clue_scrolls_all: 'Clue scrolls',
   clue_scrolls_beginner: 'Beginner clues',
