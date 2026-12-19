@@ -1,6 +1,6 @@
 # Data sources
 
-The page has no server. The visitor's browser asks the tracker directly (both trackers allow cross-origin requests),
+The page has no backend of its own. The visitor's browser asks the tracker directly (both trackers allow cross-origin requests),
 and nothing else is contacted except the [OpenRS2 archive](https://archive.openrs2.org) the simulator reads the game
 cache from and, only when the site is built with `VITE_COUNTER_URL`, the recap counter (below).
 

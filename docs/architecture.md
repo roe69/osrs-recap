@@ -1,6 +1,6 @@
 # Architecture
 
-A static page: Vite + TypeScript, no framework, no server. Everything runs in the visitor's browser.
+A static page: Vite + TypeScript, no framework, no backend of its own. Everything runs in the visitor's browser.
 
 ## How a recap is made
 

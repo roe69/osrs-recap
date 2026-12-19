@@ -5,7 +5,7 @@ CrystalMathLabs, with the bosses fought on a 3D stage.
 
 ![The summary card of a player's year: XP, levels, boss kills and top boss over a 3D scene, with the card dock below](docs/screens/recap.webp)
 
-**Try it:** https://roe69.github.io/osrs-recap/ (live once GitHub Pages is switched on) -
+**Try it: https://roe69.github.io/osrs-recap/** -
 [Architecture](docs/architecture.md) - [Data sources](docs/data-sources.md) - [Development](docs/development.md) -
 [Contributing](CONTRIBUTING.md)
 
@@ -24,13 +24,13 @@ CrystalMathLabs, with the bosses fought on a 3D stage.
 
 ## How it works
 
-- Your browser asks the tracker directly (Wise Old Man or CrystalMathLabs). No server, no account, no cookies.
+- Your browser asks the tracker directly (Wise Old Man or CrystalMathLabs). No account, no login, no cookies.
 - Answers are kept in your browser, so the same recap does not ask the tracker twice (a past year 7 days, this
   year 30 minutes).
 - The 3D stage is the open-source [OSRS Boss Simulator](https://github.com/roe69/osrs-boss-simulator) in a frame;
   it reads the game cache from the [OpenRS2 archive](https://archive.openrs2.org) and keeps it in your browser.
-- Optional recap counter: only when the site is built with `VITE_COUNTER_URL`, the page counts that a player or
-  group recap was made - no name, group, tracker or year. Unset, it makes no counter requests.
+- Recaps made: the live site counts that a player or group recap was made (once per browser per day) and shows the
+  totals - no name, group, tracker or year is sent. A build without `VITE_COUNTER_URL` makes no counter requests.
 
 Details: [docs/data-sources.md](docs/data-sources.md) (calls, rate limits, caching, the counter) and
 [docs/architecture.md](docs/architecture.md).
@@ -69,7 +69,9 @@ No. It is a fan project, not affiliated with Jagex, Wise Old Man or CrystalMathL
 
 ## Contributing
 
-Bug reports, ideas and design critique are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, ideas and design critique are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md). Questions and
+open-ended ideas: [Discussions](https://github.com/roe69/osrs-recap/discussions). Security issues:
+[SECURITY.md](SECURITY.md).
 
 ## Credits
 
