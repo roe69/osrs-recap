@@ -150,6 +150,9 @@ export type Counter = ReturnType<typeof createCounter>;
 
 export const counter = createCounter({ base: import.meta.env.VITE_COUNTER_URL as string | undefined });
 
+/** "9,876 players, 1 group". */
+export const countParts = (t: Totals) =>
+  `${t.player.toLocaleString('en-US')} ${t.player === 1 ? 'player' : 'players'}, ${t.group.toLocaleString('en-US')} ${t.group === 1 ? 'group' : 'groups'}`;
+
 /** "12,345 recaps made: 9,876 players, 2,469 groups". */
-export const countLine = (t: Totals) =>
-  `${(t.player + t.group).toLocaleString('en-US')} recaps made: ${t.player.toLocaleString('en-US')} ${t.player === 1 ? 'player' : 'players'}, ${t.group.toLocaleString('en-US')} ${t.group === 1 ? 'group' : 'groups'}`;
+export const countLine = (t: Totals) => `${(t.player + t.group).toLocaleString('en-US')} recaps made: ${countParts(t)}`;

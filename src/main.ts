@@ -11,7 +11,7 @@ import { fetchWom, fetchWomGroup, searchWomGroups, womGroupUrl, womProfileUrl, t
 import { canDrawStage, Stage } from './stage';
 import { keepSnapped } from './snap';
 import { startMusic, type Music } from './music';
-import { countLine, counter } from './counter';
+import { countLine, countParts, counter } from './counter';
 import type { Tile } from './cards';
 
 interface Source {
@@ -387,7 +387,7 @@ async function start(target: Target, sourceId: SourceId, year: number): Promise<
   // The recaps made, first on the summary's panel.
   const summaryLead = (): Tile | null => {
     const t = counter.totals();
-    return t ? { label: 'Recaps made', value: full(t.player + t.group), note: `${full(t.player)} players, ${full(t.group)} groups` } : null;
+    return t ? { label: 'Recaps made', value: full(t.player + t.group), note: countParts(t) } : null;
   };
   const unlisten = counter.listen(() => story?.refresh());
 
