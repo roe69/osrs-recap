@@ -761,7 +761,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
         { value: 'shuffle', label: 'Shuffle' },
         ...(bosses.length > 1 ? [{ value: 'boss:all', label: 'Bosses: all' }] : []),
         ...names.map((n, i) => ({ value: String(i), label: n })),
-        ...(fightCard ? [...own, ...rest] : []).map((b) => ({ value: `boss:${b.slot}`, label: pickLabel(b), hint: 'Boss' })),
+        ...(fightCard ? [...own, ...rest] : []).map((b) => ({ value: `boss:${b.slot}`, label: pickLabel(b) })),
       ];
       const now = bossPick ? `boss:${bossPick}` : pinned === null ? 'shuffle' : String(pinned);
       const dd = dropdown('scene-pick', choices, now, (v) => {
@@ -777,7 +777,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
         if (bossPick) stageBoss();
         else if (rot) sendRotation();
         else stageCard(c);
-      }, { up: true, label: 'Scene on stage', split: fightCard && own.length && rest.length ? [lead, lead + names.length + own.length] : lead });
+      }, { up: true, label: 'Scene on stage', split: [lead, lead + names.length, ...(fightCard && own.length && rest.length ? [lead + names.length + own.length] : [])], heads: fightCard && own.length + rest.length ? { [lead + names.length]: 'Bosses' } : {} });
       varyBox.append(dd.el);
       varyBox.hidden = false;
     }

@@ -166,6 +166,8 @@ a { color: var(--rv-gold); }
 /* The hairline after the leading choices of another kind (as listed / shuffle). */
 .dd-split { position: relative; margin-top: 9px; }
 .dd-split::before { content: ''; position: absolute; top: -5px; left: 6px; right: 6px; height: 1px; background: var(--rv-line); }
+/* A section heading inside the list (not a choice). */
+.dd-head { padding: 8px 12px 4px 28px; color: var(--rv-grey); font-size: 13px; line-height: 13px; letter-spacing: 0.08em; text-transform: uppercase; cursor: default; }
 .dd-check { align-self: center; width: 5px; height: 9px; margin: 0 0 3px 2px; }
 .dd-item[aria-selected='true'] .dd-check { border-right: 2px solid var(--rv-gold); border-bottom: 2px solid var(--rv-gold); transform: rotate(45deg); }
 .dd-label { overflow: hidden; color: var(--rv-parchment); font-size: 16px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; text-shadow: var(--rv-drop); }

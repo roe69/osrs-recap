@@ -19,7 +19,8 @@ export function dropdown<T extends string>(
   onChange: (v: T) => void,
   // split: how many leading choices are a different kind (as listed / shuffle); a hairline follows them. A list
   // splits at each of its indices.
-  opts: { up?: boolean; label?: string; split?: number | number[] } = {},
+  // heads: a section heading (not a choice) shown above the choice at that index, after its hairline.
+  opts: { up?: boolean; label?: string; split?: number | number[]; heads?: Record<number, string> } = {},
 ): { el: HTMLElement; value: () => T } {
   let current = value;
   let active = Math.max(0, choices.findIndex((c) => c.value === value));
@@ -50,7 +51,16 @@ export function dropdown<T extends string>(
       c.hint ? h('span', 'dd-hint', c.hint) : null,
     ),
   );
-  list.append(...items);
+  items.forEach((it, i) => {
+    const head = opts.heads?.[i];
+    if (head) {
+      // The heading takes the item's hairline; the item itself sits right under it.
+      const split = it.classList.contains('dd-split');
+      it.classList.remove('dd-split');
+      list.append(h('li', { class: split ? 'dd-head dd-split' : 'dd-head', role: 'presentation', 'aria-hidden': 'true' }, head));
+    }
+    list.append(it);
+  });
   const root = h('div', opts.up ? 'dd dd-up' : 'dd', button, list);
 
   /** Scrolls the list only (never the page) so item i shows; centre puts it mid-list. */
