@@ -398,7 +398,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
   // ---- DOM ----
   const segs = cards.map(() => h('span', 'storySeg', h('span', 'storyFill')));
   const story = h('div', 'story', segs);
-  const busyPill = h('div', { class: 'swapBusy', role: 'status', hidden: true }, h('span', 'spinner small'), h('span', null, 'Loading'));
   const eyebrow = h('div', 'eyebrow');
   const title = h('h1', 'title');
   const hero = h('div', 'hero', eyebrow, title);
@@ -449,7 +448,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     ),
     musicPart,
   );
-  const scene = h('div', stage ? 'scene' : 'scene statsOnly', story, dock, busyPill, info, bar);
+  const scene = h('div', stage ? 'scene' : 'scene statsOnly', story, dock, info, bar);
   host.append(scene);
   // The one music control: into the bar once the recap shows (over the loading screen until then).
   const placeMusic = () => {
@@ -543,8 +542,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (!slot || !stage.has(slot)) return;
     target = slot;
     const set = sceneFor(inputOf(fightCard, slot), outfit, seed, showing);
-    // One group: each boss fades into the next.
-    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false, group: 'summary-bosses' });
+    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false });
   }
   function turnBoss(): void {
     bossAcc = 0;
@@ -566,14 +564,14 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (slot === target && !ok(r.slot)) return;
     target = slot;
     const set = sceneFor(inputOf(c, slot), outfit, seed, showing);
-    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false, group: c.id });
+    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false });
   }
   /** A skilling boss is never fought: one of its skilling scenes, picked per showing, on an empty stage. */
   function stageSkill(c: Card, kind: string): void {
     const set = sceneFor({ id: 'skillbosses', empty: true, kind }, outfit, seed, showing);
     const parts = isRotation(set) ? set.rotate : set ? [set] : [];
     const scene = parts[Math.floor(seeded(seed + 7919 * (showing + 1))() * parts.length)] ?? null;
-    stage?.set({ target, scene, empty: true, group: c.id });
+    stage?.set({ target, scene, empty: true });
   }
   /** The card's fight against the boss picked for it. */
   function stagePicked(c: Card): void {
@@ -581,7 +579,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     if (!stage?.has(slot)) return;
     target = slot;
     const set = sceneFor(inputOf(c, slot), outfit, seed, showing);
-    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false, group: c.id });
+    stage.set({ target, scene: set && !isRotation(set) ? set : null, empty: false });
   }
   function stageCard(c: Card): void {
     rot = null;
@@ -601,7 +599,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     }
     if (c.id === 'summary' && bossPick) return stageBoss();
     if (!c.empty && c.boss) target = c.boss;
-    stage?.set({ target, scene: set, empty: c.empty, group: null });
+    stage?.set({ target, scene: set, empty: c.empty });
   }
   function sendRotation(): void {
     if (!rot) return;
@@ -610,7 +608,7 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
     const n = rot.set.rotate.length;
     const at = c.id === 'summary' && pinned !== null ? pinned : rot.i % n;
     const scene = rot.set.rotate[at]!;
-    stage?.set({ target, scene, empty: c.empty, group: c.id === 'summary' ? null : c.id });
+    stage?.set({ target, scene, empty: c.empty });
     const next = pinned !== null || at === n - 1 ? null : rot.set.rotate[(at + 1) % n]!;
     stage?.preload(next);
   }
@@ -891,7 +889,6 @@ export function playStory({ host, recap, stage, waiting: wait, onNew, music = nu
 
   const setBusy = (on: boolean) => {
     busy = on;
-    busyPill.hidden = !on;
     spotFill.style.animationPlayState = held || busy ? 'paused' : 'running';
   };
   // Keys: Right / Down / Page Down step on, Left / Up / Page Up step back, Home and End the first and last card,

@@ -11,8 +11,6 @@ export interface StageState {
   target: string | null;
   scene: Scene | null;
   empty: boolean;
-  /** The same card's next row or rotation turn dissolves in place (swap 'fade'); anything else despawns. */
-  group: string | null;
 }
 
 export interface StageEvents {
@@ -49,7 +47,6 @@ interface Sent {
   target: string | null;
   key: string;
   empty: boolean;
-  group: string | null;
 }
 
 export class Stage {
@@ -300,7 +297,9 @@ export class Stage {
       if (this.tallOn !== null) this.post({ type: 'sim:tall', on: this.tallOn });
       this.post({ type: 'sim:hold', on: document.hidden });
     }
-    const fade = !!prev && !!w.group && prev.group === w.group && w.empty === prev.empty && !!prev.key && !!key;
+    // Every change after the first is a fade swap: the shown stage stays until all of the next is loaded, then
+    // dissolves into it (the simulator's docs/embed.md "Fade swap"), never an empty or dark stage between cards.
+    const fade = !!prev;
     const target = w.target && this.has(w.target) ? w.target : null;
     const select = () => {
       if (target && target !== prev?.target) this.post({ type: 'sim:select', id: target, ...(fade ? { swap: 'fade' } : {}) });
@@ -312,9 +311,14 @@ export class Stage {
       this.post({ type: 'sim:scene', scene: next, ...(fade ? { swap: 'fade' } : {}) });
     };
     const empty = () => {
-      if (!prev || w.empty !== prev.empty) this.post({ type: 'sim:empty', on: w.empty });
+      if (!prev || w.empty !== prev.empty) this.post({ type: 'sim:empty', on: w.empty, ...(fade ? { swap: 'fade' } : {}) });
     };
-    if (w.empty) {
+    if (fade) {
+      // The fade empty first, so the select and the scene wait for it and go under one copy.
+      empty();
+      select();
+      scene();
+    } else if (w.empty) {
       empty();
       scene();
       select();
@@ -325,7 +329,7 @@ export class Stage {
     }
     // The handshake preload=1 waits for, after the opening scene so its load is counted.
     if (!prev) this.post({ type: 'sim:preload', scenes: [] });
-    this.sent = { target: target ?? prev?.target ?? null, key, empty: w.empty, group: w.group };
+    this.sent = { target: target ?? prev?.target ?? null, key, empty: w.empty };
   }
 
   destroy(): void {
