@@ -2,3 +2,8 @@ node_modules
 dist/
 *.log
 .env.local
+
+# Per-PC Claude Code settings and notes
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
